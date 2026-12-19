@@ -127,10 +127,13 @@ export { settledActivity } from '../settled';
 
 
 /** Quando foi a última novidade do agente (para o "há 3 min" do cartão): a última atividade ou a mudança de status. */
-export function lastChangeAt(agent: Pick<AgentInfo, 'status' | 'statusSince' | 'activity'>): number {
+export function lastChangeAt(agent: Pick<AgentInfo, 'status' | 'statusSince' | 'activity'> & { lastEventAt?: number }): number {
   const at = agent.activity?.at ?? 0;
-  // Trabalhando: o último passo; parado: desde quando parou (ou o último passo, se for mais novo).
-  return agent.status === 'working' ? at || agent.statusSince : Math.max(agent.statusSince || 0, at);
+  // Trabalhando: o último passo. Ocioso: o último evento da conversa (o statusSince recomeça quando o servidor
+  // reinicia, e "terminou agora" para quem parou há dias engana). Demais: desde quando parou (ou o último passo).
+  if (agent.status === 'working') return at || agent.statusSince;
+  if (agent.status === 'idle' && agent.lastEventAt) return Math.max(agent.lastEventAt, at);
+  return Math.max(agent.statusSince || 0, at);
 }
 
 export interface PresenceCounts {

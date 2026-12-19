@@ -3,6 +3,7 @@ import type { AccountInfo, AgentInfo, RoomInfo, ShellJob } from '../../../shared
 import {
   accountsOf,
   activityFallback,
+  lastChangeAt,
   agentNameTip,
   aggregateTasks,
   computeCounters,
@@ -502,5 +503,18 @@ describe('roomPathHint', () => {
   it('esconde "projeto:<nome da sala>" e mantém pastas de verdade', () => {
     expect(roomPathHint({ name: 'Waters Edge', path: 'projeto:Waters Edge' }, 'projeto:Waters Edge')).toBe('');
     expect(roomPathHint({ name: 'api', path: '/Users/dev/api' }, '~/api')).toBe('~/api');
+  });
+});
+
+describe('lastChangeAt', () => {
+  const act = (at: number) => ({ id: 'x', at, kind: 'respond', icon: '', text: '' }) as unknown as AgentInfo['activity'];
+  it('ocioso usa o último evento, não o statusSince renovado no reinício do servidor', () => {
+    expect(lastChangeAt({ status: 'idle', statusSince: 9_000, activity: act(1_000), lastEventAt: 2_000 })).toBe(2_000);
+  });
+  it('ocioso sem lastEventAt cai no comportamento antigo', () => {
+    expect(lastChangeAt({ status: 'idle', statusSince: 9_000, activity: act(1_000) })).toBe(9_000);
+  });
+  it('trabalhando usa o último passo', () => {
+    expect(lastChangeAt({ status: 'working', statusSince: 9_000, activity: act(10_000), lastEventAt: 2_000 })).toBe(10_000);
   });
 });
