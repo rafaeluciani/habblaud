@@ -499,6 +499,11 @@ const remoteRequests = new WeakSet<IncomingMessage>();
  *  cookie). Nada da API nem do escritório. */
 const PUBLIC_STATIC = /^\/(manifest\.webmanifest|assets\/brand\/[\w.@-]+\.png)$/;
 
+/** O caminho é um dos arquivos que a porta remota entrega sem login (manifesto e ícones do app). */
+export function isPublicStatic(path: string): boolean {
+  return PUBLIC_STATIC.test(path) && !path.includes('..');
+}
+
 export function isRemoteRequest(req: IncomingMessage): boolean {
   return remoteRequests.has(req);
 }
@@ -563,10 +568,13 @@ export function loginPage(opts: { caDownload: boolean }): string {
 <html lang="${getLocale()}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#12151d">
 <title>${esc(tr('RAFAGA · entrar'))}</title>
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/assets/brand/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -575,7 +583,7 @@ export function loginPage(opts: { caDownload: boolean }): string {
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14161f; color: #e8e6df;
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #12151d; color: #e8e6df;
          font: 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 16px; }
   form { width: 100%; max-width: 360px; background: #1e2130; border: 2px solid #3a3f58; border-radius: 10px; padding: 24px; }
   h1 { margin: 0 0 4px; font-size: 22px; color: #f4c95d; }
@@ -816,7 +824,7 @@ export function createRemoteGate(deps: RemoteGateDeps): (req: IncomingMessage, r
       return false;
     }
     // Ícone e manifesto do app (Tela de Início): públicos, o celular os busca antes do login (e sem o cookie).
-    if ((method === 'GET' || method === 'HEAD') && PUBLIC_STATIC.test(path)) {
+    if ((method === 'GET' || method === 'HEAD') && isPublicStatic(path)) {
       remoteRequests.add(req);
       return false;
     }
