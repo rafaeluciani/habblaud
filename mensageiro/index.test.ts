@@ -27,7 +27,8 @@ function fakeServer(token = 'rafael:segredo') {
       if (failNext > 0) { failNext--; return send(500, { error: 'erro interno' }); }
       if (req.method === 'GET' && req.url === '/api/mirror/state') {
         const out: Record<string, number> = {};
-        for (const [k, v] of files) out[k] = v.length;
+        // como o servidor de verdade (MirrorStore.state): só lista o que está em .claude/, nunca usage/
+        for (const [k, v] of files) if (k.startsWith('.claude/')) out[k] = v.length;
         return send(200, { machine: 'rafael', files: out, now: Date.now() });
       }
       if (req.method === 'POST' && (req.url === '/api/mirror/append' || req.url === '/api/mirror/delete') && recusados.has(JSON.parse(body).path)) {
@@ -62,7 +63,7 @@ function fakeServer(token = 'rafael:segredo') {
   };
 }
 
-function setup(servidor: string) {
+function setup(servidor: string, extra: { fetchImpl?: typeof fetch; tempoLimiteMs?: number } = {}) {
   const tmp = tempDir('mensageiro-');
   cleanups.push(tmp.cleanup);
   const raizClaude = join(tmp.dir, '.claude');
@@ -76,9 +77,10 @@ function setup(servidor: string) {
     raizClaude,
     raizUsage,
     arquivoEstado: join(tmp.dir, '.habblaud', 'mensageiro-estado.json'),
-    fetchImpl: fetch,
+    fetchImpl: extra.fetchImpl ?? fetch,
     log: (msg: string) => logs.push(msg),
     now: () => Date.now(),
+    ...(extra.tempoLimiteMs ? { tempoLimiteMs: extra.tempoLimiteMs } : {}),
   });
   return { dir: tmp.dir, raizClaude, raizUsage, m, logs };
 }
@@ -212,5 +214,59 @@ describe('Mensageiro', () => {
     await m.ciclo();
     expect(srv.calls.filter((c) => c.includes('/append'))).toHaveLength(0);
     expect(logs.filter((l) => l.includes('.claude/sessions/2.json'))).toHaveLength(1);
+  });
+
+  it('MSG-08 a janela de 7 dias vale em TODO ciclo: histórico velho nunca sobe, nem o que o servidor já podou', async () => {
+    const srv = fakeServer();
+    const base = await srv.start();
+    const { raizClaude, m } = setup(base);
+    const velho = join(raizClaude, 'projects', '-Users-x-app', 'velho.jsonl');
+    writeFileSync(velho, 'antigo\n');
+    const oitoDias = new Date(Date.now() - 8 * 24 * 60 * 60_000);
+    utimesSync(velho, oitoDias, oitoDias);
+    const ativo = join(raizClaude, 'projects', '-Users-x-app', 'ativo.jsonl');
+    writeFileSync(ativo, 'novo\n');
+    await m.ciclo();
+    await m.ciclo();
+    await m.ciclo();
+    expect([...srv.files.keys()]).toEqual(['.claude/projects/-Users-x-app/ativo.jsonl']);
+
+    // o servidor apagou o arquivo (limpeza de 30 dias) e ele ficou parado no Mac: não volta a subir
+    const quarentaDias = new Date(Date.now() - 40 * 24 * 60 * 60_000);
+    utimesSync(ativo, quarentaDias, quarentaDias);
+    srv.files.delete('.claude/projects/-Users-x-app/ativo.jsonl');
+    srv.calls.length = 0;
+    await m.ciclo();
+    await m.ciclo();
+    expect(srv.files.size).toBe(0);
+    expect(srv.calls.filter((c) => c.includes('/append'))).toHaveLength(0);
+  });
+
+  it('MSG-09 uso: não sobe de novo a cada ciclo (o /state não lista usage/) e apagar no Mac apaga no servidor', async () => {
+    const srv = fakeServer();
+    const base = await srv.start();
+    const { raizUsage, m } = setup(base);
+    const ctx = join(raizUsage, 'context', 'dddd.json');
+    writeFileSync(ctx, '{"used":1}');
+    writeFileSync(join(raizUsage, '.claude.json'), '{"x":1}');
+    await m.ciclo();
+    expect(srv.files.has('usage/context/dddd.json')).toBe(true);
+    srv.calls.length = 0;
+    await m.ciclo();
+    await m.ciclo();
+    expect(srv.calls.filter((c) => c.includes('/append'))).toHaveLength(0);
+
+    rmSync(ctx);
+    await m.ciclo();
+    expect(srv.files.has('usage/context/dddd.json')).toBe(false);
+    expect(srv.files.has('usage/.claude.json')).toBe(true);
+  });
+
+  it('MSG-10 conexão pendurada: o pedido desiste sozinho (tempo limite) e entra em backoff, sem travar', async () => {
+    const pendurado = ((_url: string, init: RequestInit) =>
+      new Promise((_ok, falha) => init.signal?.addEventListener('abort', () => falha(init.signal?.reason)))) as unknown as typeof fetch;
+    const { m, logs } = setup('http://127.0.0.1:9', { fetchImpl: pendurado, tempoLimiteMs: 50 });
+    await m.ciclo();
+    expect(logs.some((l) => /falha ao sincronizar/.test(l))).toBe(true);
   });
 });

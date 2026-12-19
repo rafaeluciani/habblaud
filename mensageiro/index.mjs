@@ -14,6 +14,8 @@ export const HEARTBEAT_MS = 30_000;
 export const DEBOUNCE_MS = 300;
 /** Maior arquivo "inteiro" (sessão, uso) que dá para mandar de uma vez: o servidor aceita até 4 MiB por envio. */
 export const MAX_INTEIRO = 4 * 1024 * 1024;
+/** Tempo máximo de cada pedido ao servidor: conexão pendurada (Mac dormiu, trocou de Wi-Fi) não pode travar o Mensageiro. */
+export const TEMPO_LIMITE_MS = 30_000;
 
 export function caminhosPadrao(home = homedir(), env = process.env) {
   const habblaud = join(home, '.habblaud');
@@ -81,7 +83,7 @@ function msgErro(err) {
  * Monta o Mensageiro. Tudo injetável para teste: fetchImpl, log, now. `ciclo()` faz uma reconciliação completa;
  * `iniciar()` liga o fs.watch + heartbeat e `parar()` desliga.
  */
-export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, fetchImpl = fetch, log = console.log, now = Date.now }) {
+export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, fetchImpl = fetch, log = console.log, now = Date.now, tempoLimiteMs = TEMPO_LIMITE_MS }) {
   const roots = { claude: raizClaude, usage: raizUsage };
   const headers = { Authorization: `Bearer ${config.maquina}:${config.token}`, 'Content-Type': 'application/json' };
   /** rel -> tamanho que o servidor confirmou ter. */
@@ -130,7 +132,8 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
   }
 
   async function chamar(method, path, body) {
-    const res = await fetchImpl(`${config.servidor}${path}`, { method, headers, body });
+    // o tempo limite vale para o pedido inteiro, inclusive a leitura da resposta; ao estourar, cai no catch → backoff
+    const res = await fetchImpl(`${config.servidor}${path}`, { method, headers, body, signal: AbortSignal.timeout(tempoLimiteMs) });
     let json = {};
     try {
       json = await res.json();
@@ -169,9 +172,10 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
   /** Arquivo inteiro (sessão, uso, contexto): um só envio do byte 0, sempre que o mtime mudar desde o último envio. */
   async function enviarInteiro(file, rel, size, mtimeMs) {
     const anterior = enviados.get(rel);
-    const igualNoServidor = remoto.get(rel) === size;
     if (size === 0) return; // vazio: espera o próximo conteúdo (mesma regra de planUpload)
-    if (igualNoServidor && anterior && anterior.mtimeMs === mtimeMs) return;
+    const mesmoMtime = anterior !== undefined && anterior.mtimeMs === mtimeMs;
+    // o /api/mirror/state do servidor só lista .claude/: para usage/ o registro local (mtime) é a única referência
+    if (rel.startsWith('usage/') ? mesmoMtime : mesmoMtime && remoto.get(rel) === size) return;
     if (size > MAX_INTEIRO) {
       avisarUmaVez(`grande:${rel}`, `${rel} tem ${size} bytes, acima do limite de ${MAX_INTEIRO} para arquivos inteiros; não vou enviar`);
       return;
@@ -250,6 +254,18 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
     else await enviarTranscript(file, rel, st.size, st.mtimeMs);
   }
 
+  /** Vale apagar no servidor? Transcripts e sessões: se ele tem. usage/ (que o /state não lista): se já enviamos. */
+  function servidorTem(rel) {
+    return remoto.has(rel) || (wholeFile(rel) && enviados.has(rel));
+  }
+
+  /** Arquivo parado há mais de 7 dias que o servidor não tem: é histórico, não sobe (vale em todo ciclo, não só no
+   *  primeiro; senão o histórico inteiro subiria no 2º ciclo, e o que o servidor podar em 30 dias voltaria a subir). */
+  function velhoDemais(rel, mtimeMs, agora) {
+    const conhecido = remoto.has(rel) || (rel.startsWith('usage/') && enviados.has(rel));
+    return !wantedInitially(mtimeMs, agora, conhecido);
+  }
+
   async function apagar(rel) {
     if (ignorados.has(rel)) return;
     const r = await chamar('POST', '/api/mirror/delete', JSON.stringify({ path: rel }));
@@ -267,22 +283,21 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
       await estadoRemoto();
       const agora = now();
       const locais = new Map();
+      const paraEnviar = [];
       for (const file of [...listar(raizClaude), ...listar(raizUsage)]) {
         const rel = relPathOf(file, roots);
         if (!rel || ignorados.has(rel)) continue;
-        if (primeiraVez && !enviados.has(rel)) {
-          let mtime = 0;
-          try {
-            mtime = statSync(file).mtimeMs;
-          } catch {
-            continue;
-          }
-          if (!wantedInitially(mtime, agora, remoto.has(rel))) continue;
+        let mtime;
+        try {
+          mtime = statSync(file).mtimeMs;
+        } catch {
+          continue;
         }
-        locais.set(rel, file);
+        locais.set(rel, file); // existe no Mac: não é para apagar no servidor, mesmo que não suba
+        if (!velhoDemais(rel, mtime, agora)) paraEnviar.push([rel, file]);
       }
-      for (const [rel, file] of locais) await enviarArquivo(file, rel);
-      for (const rel of [...enviados.keys()]) if (!locais.has(rel) && !ignorados.has(rel) && remoto.has(rel)) await apagar(rel);
+      for (const [rel, file] of paraEnviar) await enviarArquivo(file, rel);
+      for (const rel of [...enviados.keys()]) if (!locais.has(rel) && !ignorados.has(rel) && servidorTem(rel)) await apagar(rel);
       for (const rel of [...enviados.keys()]) if (!locais.has(rel)) enviados.delete(rel);
       primeiraVez = false;
       backoff = 0;
@@ -313,8 +328,15 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
         for (const file of lista) {
           const rel = relPathOf(file, roots);
           if (!rel || ignorados.has(rel)) continue;
-          if (existsSync(file)) await enviarArquivo(file, rel);
-          else if (remoto.has(rel)) await apagar(rel);
+          let mtime;
+          try {
+            mtime = statSync(file).mtimeMs;
+          } catch {
+            mtime = undefined;
+          }
+          if (mtime === undefined) {
+            if (servidorTem(rel)) await apagar(rel);
+          } else if (!velhoDemais(rel, mtime, now())) await enviarArquivo(file, rel);
         }
         salvarEstado();
       }
@@ -323,21 +345,35 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
       log(`falha ao enviar: ${msgErro(err)}. Tento de novo em ${Math.round(backoff / 1000)}s`);
     } finally {
       rodando = false;
-      if (pedirOutro || backoff) {
+      // em backoff o atraso do backoff manda (substitui um timer curto armado por eventos); senão, o de sempre
+      if (backoff) {
         pedirOutro = false;
-        agendar(backoff || DEBOUNCE_MS);
+        agendar(backoff, true);
+      } else if (pedirOutro) {
+        pedirOutro = false;
+        agendar(DEBOUNCE_MS);
       }
     }
   }
 
-  function agendar(ms) {
-    clearTimeout(timer);
-    timer = setTimeout(() => void drenar(), ms);
+  /** Arma o timer só se não houver um pendente (limita o ritmo sem adiar para sempre); `trocar` força o novo atraso. */
+  function agendar(ms, trocar = false) {
+    if (timer !== undefined) {
+      if (!trocar) return;
+      clearTimeout(timer);
+    }
+    timer = setTimeout(() => {
+      timer = undefined;
+      void drenar();
+    }, ms);
   }
 
   function marcar(dir, nome) {
     if (!nome) return;
-    sujos.add(join(dir, nome.toString()));
+    const file = join(dir, nome.toString());
+    // ~/.claude tem muito mais coisa (debug/, todos/, statsig/...): só os arquivos que interessam acordam o dreno
+    if (!relPathOf(file, roots)) return;
+    sujos.add(file);
     agendar(backoff || DEBOUNCE_MS);
   }
 
@@ -361,6 +397,7 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
 
   function parar() {
     clearTimeout(timer);
+    timer = undefined;
     clearInterval(heartbeat);
     for (const w of watchers) w.close();
     watchers = [];
