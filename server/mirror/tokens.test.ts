@@ -56,4 +56,19 @@ describe('MachineAuth', () => {
     expect(await auth.identify(undefined)).toBeUndefined();
     expect(auth.names).toEqual(['rafael', 'gabriel']);
   });
+
+  it('MIR-03b nome desconhecido também roda o scrypt (contra um hash fictício): o tempo não revela quais nomes existem', async () => {
+    const { machines } = parseMirrorTokens(`rafael:${HASH_A}`);
+    const seen: Array<{ pw: string; logN: number; known: boolean }> = [];
+    const auth = new MachineAuth(machines, async (pw, h) => {
+      seen.push({ pw, logN: h.logN, known: h === machines.get('rafael') });
+      return true; // nem um "acerto" contra o fictício abre a porta
+    });
+    expect(await auth.identify('Bearer ninguem:segredo-do-rafael')).toBeUndefined();
+    expect(await auth.identify('Bearer ninguem:segredo-do-rafael')).toBeUndefined(); // nunca entra no cache
+    expect(seen).toEqual([
+      { pw: 'segredo-do-rafael', logN: 10, known: false },
+      { pw: 'segredo-do-rafael', logN: 10, known: false },
+    ]);
+  });
 });

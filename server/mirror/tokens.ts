@@ -2,7 +2,7 @@
 // Tokens de máquina: HABBLAUD_MIRROR_TOKENS="maquina:scrypt:...,maquina2:scrypt:..."
 // e cabeçalho "Authorization: Bearer maquina:segredo".
 import { createHash } from 'node:crypto';
-import { parsePasswordHash, verifyPassword, type PasswordHash } from '../remote/password';
+import { DEFAULT_LOG_N, parsePasswordHash, verifyPassword, type PasswordHash } from '../remote/password';
 
 export const MACHINE_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const BEARER_RE = /^Bearer\s+([a-z0-9-]{1,32}):(.+)$/i;
@@ -49,11 +49,19 @@ type Verify = (password: string, stored: PasswordHash) => Promise<boolean>;
 /** Identifica a máquina de um cabeçalho Authorization. scrypt é lento de propósito, por isso o cache. */
 export class MachineAuth {
   private readonly cache = new Map<string, string>();
+  /**
+   * Hash fictício, com o mesmo custo dos tokens de verdade, para o nome desconhecido: ele também passa pelo scrypt
+   * (como o login do painel), então o tempo da resposta não revela quais nomes de máquina existem.
+   */
+  private readonly dummy: PasswordHash;
 
   constructor(
     private readonly machines: ReadonlyMap<string, PasswordHash>,
     private readonly verify: Verify = verifyPassword,
-  ) {}
+  ) {
+    const cost = machines.values().next().value ?? { logN: DEFAULT_LOG_N, r: 8, p: 1 };
+    this.dummy = { logN: cost.logN, r: cost.r, p: cost.p, salt: Buffer.alloc(16, 1), hash: Buffer.alloc(32, 2) };
+  }
 
   get names(): string[] {
     return [...this.machines.keys()];
@@ -63,7 +71,10 @@ export class MachineAuth {
     const parsed = parseBearer(header);
     if (!parsed) return undefined;
     const stored = this.machines.get(parsed.machine);
-    if (!stored) return undefined;
+    if (!stored) {
+      await this.verify(parsed.secret, this.dummy);
+      return undefined;
+    }
     const key = createHash('sha256').update(`${parsed.machine}\0${parsed.secret}`).digest('base64url');
     const hit = this.cache.get(key);
     if (hit) return hit;
