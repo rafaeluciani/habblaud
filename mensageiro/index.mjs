@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHUNK, appendBody, chunks, nextBackoff, planUpload, relPathOf, validateConfig, wantedInitially, wholeFile } from './lib.mjs';
+import { criarProxy } from './proxy.mjs';
 
 /** Reconciliação completa a cada 30 s (também mantém o "visto por último" do servidor fresco; nunca passar de 10 min). */
 export const HEARTBEAT_MS = 30_000;
@@ -427,7 +428,23 @@ async function main() {
   }
   const m = criarMensageiro({ config, raizClaude: p.raizClaude, raizUsage: p.raizUsage, arquivoEstado: p.arquivoEstado, log });
   m.iniciar();
+  let proxy;
+  if (config.proxy !== false) {
+    proxy = criarProxy({ config, porta: config.porta, log });
+    try {
+      const porta = await proxy.iniciar();
+      log(`proxy dos hooks ligado em http://127.0.0.1:${porta} → ${config.servidor}`);
+    } catch (err) {
+      proxy = undefined;
+      if (err && err.code === 'EADDRINUSE') {
+        log(`a porta ${config.porta} já está em uso (um Habblaud local?). Ou feche-o, ou mude a porta dele com HABBLAUD_PORT=4749, ou ponha "proxy": false em mensageiro.json. Seguindo só com o envio de arquivos.`);
+      } else {
+        log(`proxy não subiu: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+  }
   const sair = () => {
+    proxy?.parar();
     m.parar();
     process.exit(0);
   };

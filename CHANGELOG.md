@@ -23,6 +23,9 @@ do meio (0.**3**.0).
 - **Salas com nome de projeto.** `HABBLAUD_PROJECT_MAP="Ultrafit=ecom-*,ultrafit*;Resulta=resulta*"` nomeia a sala
   "Projeto · pasta" quando ninguém a renomeou.
 - Pasta `deploy/escritorio/` (instalador para Ubuntu com Caddy + systemd) e `docs/escritorio/`.
+- **Agir de longe.** Pela porta remota, uma máquina com token (o Mensageiro) usa as rotas dos hooks (`/api/permissions`,
+  `/api/mod/inbox`, `/api/mod/summary`); o Mensageiro abre `127.0.0.1:4747` no Mac e repassa só essas rotas. Quem está
+  logado no painel aprova permissões e manda recados para qualquer máquina do time.
 
 ## [1.0.11] - 2026-12-16
 

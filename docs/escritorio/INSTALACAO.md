@@ -57,7 +57,13 @@ EOF
 chmod 600 ~/.habblaud/mensageiro.json
 npm run mensageiro:install
 npm run mensageiro:status
+npm run hooks:install        # permissões pelo painel
+npm run mensageiro:install   # de novo, para o Mensageiro recarregar com o proxy
 ```
+
+Com isso, quando o Claude Code pedir uma permissão ('Do you want to…') em qualquer um dos Macs, o pedido aparece no
+painel e quem estiver logado pode aprovar ou recusar; o terminal continua mostrando o diálogo e vale quem responder
+primeiro.
 
 Para a barra de uso do plano (quanto da cota semanal já foi) aparecer no painel, rode também `npm run usage:install`
 no Mac (grava `~/.habblaud/usage`, que o Mensageiro envia).

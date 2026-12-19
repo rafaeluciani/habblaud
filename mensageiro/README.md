@@ -15,3 +15,10 @@ que mantém a máquina "online" no painel). Servidor fora do ar: tenta de novo c
 
 Arquivos: `lib.mjs` (peças puras), `index.mjs` (programa), `instalar.mjs` (launchd), `proxy.mjs` (Fase 2: repassa os
 hooks locais do Claude Code para o servidor). Testes: `*.test.ts` (vitest).
+
+## Aprovar permissões e mandar recados pelo painel (Fase 2)
+
+O Mensageiro também abre `http://127.0.0.1:4747` no Mac (a porta que os hooks do Claude Code já usam) e repassa só as
+rotas dos hooks para o servidor. Para isso funcionar, os hooks precisam estar instalados no Mac:
+`npm run hooks:install` (permissões) e o plugin `habblaud-mensagens` (recados). Se você também roda um Habblaud local
+nesse Mac, mude a porta dele (`HABBLAUD_PORT=4749`) ou desligue o proxy com `"proxy": false` em `mensageiro.json`.

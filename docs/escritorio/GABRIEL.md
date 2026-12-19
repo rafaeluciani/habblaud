@@ -15,6 +15,8 @@ cada passo em português simples:
 3. Rode `npm run mensageiro:install` e depois `npm run mensageiro:status`; me mostre a saída.
 4. Rode `npm run usage:install` (barra de uso do plano no painel).
 5. Confira `tail -20 ~/.habblaud/mensageiro.log`: deve dizer "Mensageiro ligado". Se aparecer 401, o token está errado.
+6. Rode `npm run hooks:install` e depois `npm run mensageiro:install` de novo (isso deixa o Rafael aprovar permissões
+   do seu Claude pelo painel).
 
 Requisito: Node 22.12 ou mais novo (`node -v`). Se for mais velho, instale pelo site nodejs.org antes.
 
