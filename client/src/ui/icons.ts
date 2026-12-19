@@ -331,25 +331,27 @@ export const ICONS = {
 
 export type IconKey = keyof typeof ICONS;
 
-/** Marca do Habblaud em pixels (usada quando /assets/brand/logo-mark.png não existe): prédio com janelas acesas. */
+/** Marca RAFAGA em pixels (usada quando /assets/brand/logo-mark.png não existe): "R" com a rajada de vento. */
 export const FALLBACK_MARK = pixelIcon(
   [
-    '.....######.....',
-    '.....#rrrr#.....',
-    '..############..',
-    '..#llllllllll#..',
-    '..#lwwlwwlbbl#..',
-    '..#lwwlwwlbbl#..',
-    '..#llllllllll#..',
-    '..#lbblwwlwwl#..',
-    '..#lbblwwlwwl#..',
-    '..#llllllllll#..',
-    '..#lwwlddlbbl#..',
-    '..#lwwlddlbbl#..',
-    '..#llllddllll#..',
-    '################',
+    '..OOOOOOOOOOOO..',
+    '.OMMMMMMMMMMMMO.',
+    'ONNNNNNNNNNNNNNO',
+    'ONNNNNNCCCCCNNNO',
+    'ONNAAANCCKKCCNNO',
+    'ONNNNNNCCKNCCKNO',
+    'ONNNNNNCCKNCCKNO',
+    'ONAAAANCCCCCKKNO',
+    'ONNNNNNCCCCKKNNO',
+    'ONNNNNNCCKCCNNNO',
+    'ONNAAANCCKNCCNNO',
+    'ONNNNNNCCKNCCKNO',
+    'ONNNNNNNKKNNKKNO',
+    'ONNNNNNNNNNNNNNO',
+    '.ONNNNNNNNNNNNO.',
+    '..OOOOOOOOOOOO..',
   ],
-  { '#': '#2b3550', l: '#dfe6f2', r: '#ff8a5b', w: '#ffd36b', b: '#7cc8ff', d: '#3a4566' },
+  { O: '#111931', N: '#24315a', M: '#33457a', C: '#f4f1ea', K: '#0c1226', A: '#fac665', a: '#e0973a' },
   'ui-px-icon ui-mark',
 );
 

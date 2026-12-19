@@ -28,8 +28,8 @@
     "icon512": "brand/icon-512.png",
     "markDetailed": {
       "file": "brand/logo-detailed.png",
-      "w": 78,
-      "h": 86
+      "w": 128,
+      "h": 128
     }
   },
   "illustrations": {

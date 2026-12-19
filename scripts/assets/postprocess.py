@@ -168,13 +168,10 @@ def dusk_scene(w: int, h: int, horizon: int, seed: int = 3) -> Image.Image:
     return img
 
 
-def app_icon(mark: Image.Image, canvas: int, factor: int, ground_gap: int) -> Image.Image:
-    """Ícone quadrado: céu + calçada + prédio apoiado na calçada, ampliado por inteiro com NEAREST."""
-    horizon = canvas - ground_gap - 2
-    scene = dusk_scene(canvas, canvas, horizon)
-    x = (canvas - mark.width) // 2
-    y = canvas - ground_gap - mark.height
-    scene.alpha_composite(mark, (x, y))
+def app_icon(mark: Image.Image, canvas: int, factor: int, ground_gap: int = 0) -> Image.Image:
+    """Ícone quadrado: a marca centralizada sobre fundo azul-marinho liso, ampliado por inteiro com NEAREST."""
+    scene = Image.new("RGBA", (canvas, canvas), "#111931")
+    scene.alpha_composite(mark, ((canvas - mark.width) // 2, (canvas - mark.height) // 2))
     return px.upscale(scene, factor)
 
 
@@ -215,7 +212,7 @@ def build_brand(detailed: Image.Image | None, out_root: Path) -> dict:
 
 
 def build_og(detailed: Image.Image | None, illustration: Image.Image | None, out_root: Path) -> str:
-    """Card de compartilhamento: ilustração no alto, painel com o prédio, "Habblaud" e a frase."""
+    """Card de compartilhamento: ilustração no alto, painel com a marca, o nome e a frase."""
     w, h = 600, 315
     # fundo = azul-marinho do canto da ilustração, para a emenda com ela não aparecer
     night = illustration.convert("RGBA").getpixel((0, 0)) if illustration is not None else px.hex_rgb(NIGHT) + (255,)
@@ -234,13 +231,14 @@ def build_og(detailed: Image.Image | None, illustration: Image.Image | None, out
     draw.rectangle((0, panel_top, w - 1, h - 1), fill="#12151d")
     draw.line((0, panel_top, w - 1, panel_top), fill="#fac665")
     draw.line((0, panel_top + 1, w - 1, panel_top + 1), fill="#2a3656")
-    mark = detailed if detailed is not None else px.upscale(art.mark(32), 2)
+    mark = px.upscale(art.mark(32), 2)
     mx = 28
     og.alpha_composite(mark, (mx, h - 12 - mark.height))
     tx, ty = mx + mark.width + 20, panel_top + 12
-    og.alpha_composite(art.text_image("Hab", "#f4f1ea", 4, shadow="#05070c"), (tx, ty))
-    og.alpha_composite(art.text_image("blaud", "#fac665", 4, shadow="#05070c"), (tx + (art.text_width("Hab") + 1) * 4, ty))
-    lines = ["Seus agentes do Claude Code, ao vivo,", "num escritório em pixel art."]
+    left, right = art.BRAND_LEFT, art.BRAND_RIGHT
+    og.alpha_composite(art.text_image(left, "#f4f1ea", 4, shadow="#05070c"), (tx, ty))
+    og.alpha_composite(art.text_image(right, "#fac665", 4, shadow="#05070c"), (tx + (art.text_width(left) + 1) * 4, ty))
+    lines = ["Os agentes da agência, ao vivo,", "num escritório em pixel art."]
     for i, line in enumerate(lines):
         img = art.text_image(line, "#c9d3e3", 2)
         if tx + img.width > w - 12:

@@ -47,7 +47,7 @@ export const DEFAULT_PREFS: UiPrefs = {
   liveliness: DEFAULT_WORLD_OPTIONS.liveliness,
   daylight: 'auto',
   theme: 'auto',
-  coreLayout: 'full',
+  coreLayout: 'compact',
   powerSave: false,
   carArrivals: true,
   sound: false,

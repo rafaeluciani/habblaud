@@ -37,61 +37,70 @@ PALETTE: dict[str, str] = {
     "D": "#a3d4e5",  # vidro da porta
 }
 
-# Mark 32x32: telhado em laje com borda clara, vaso no canto direito, faixas de madeira, janelas
-# 6x5 com moldura (duas telas azuis no 2º andar, à esquerda e no centro) e porta de vidro com toldo.
+# Marca RAFAGA: placa azul-marinho de cantos chanfrados com um "R" creme de sombra dura e três riscos
+# âmbar à esquerda (a rajada de vento). Paleta própria, igual à da placa da recepção.
+MARK_PALETTE: dict[str, str] = {
+    "O": "#111931",  # contorno
+    "N": "#24315a",  # chapa
+    "M": "#33457a",  # brilho da borda de cima
+    "C": "#f4f1ea",  # letra
+    "K": "#0c1226",  # sombra da letra
+    "A": "#fac665",  # rajada
+    "a": "#e0973a",  # rajada (sombra)
+}
+
 MARK_32 = [
-    "....................qGq.qGq.....",
-    "...................qGgGqGgGq....",
-    "...................qgpWWWpgq....",
-    "..JJJJJJJJJJJJJJJJJJJpWWupJJJJ..",
-    ".JLRRRRRRRRRRRRRRRRRRRpppRRRRLJ.",
-    "JLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLJ",
-    "JURRRRRRRRRRRRRRRRRRRRRRRRRRRRUJ",
-    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ",
-    "..OffffffffffffffffffffffffffO..",
-    "..OHFKKKKKKFFKKKKKKFFKKKKKKFHO..",
-    "..OHFKYYYYKFFKYYYYKFFKYYYYKFHO..",
-    "..OHFKYYYYKFFKYYYYKFFKYYYYKFHO..",
-    "..OHFKyyyyKFFKyyyyKFFKyyyyKFHO..",
-    "..OHFKKKKKKFFKKKKKKFFKKKKKKFHO..",
-    "..OHFffffffFFffffffFFffffffFHO..",
-    ".bwwwwwwwwwwwwwwwwwwwwwwwwwwwwb.",
-    ".bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.",
-    "..OffffffffffffffffffffffffffO..",
-    "..OHFKKKKKKFFKKKKKKFFKKKKKKFHO..",
-    "..OHFKSSSSKFFKSSSSKFFKYYYYKFHO..",
-    "..OHFKSSSSKFFKSSSSKFFKYYYYKFHO..",
-    "..OHFKssssKFFKssssKFFKyyyyKFHO..",
-    "..OHFKKKKKKFFKKKKKKFFKKKKKKFHO..",
-    "..OHFffffffFFffffffFFffffffFHO..",
-    ".bwwwwwwwwwJJJJJJJJJJwwwwwwwwwb.",
-    ".bbbbbbbbbbJUUUUUUUUJbbbbbbbbbb.",
-    "..OHFKKKKKKJJJJJJJJJJKKKKKKFHO..",
-    "..OHFKYYYYKFuDLDDLDuFKYYYYKFHO..",
-    "..OHFKYYYYKFuLDKKDLuFKYYYYKFHO..",
-    "..OHFKyyyyKFuDDKKDDuFKyyyyKFHO..",
-    "..OHFKKKKKKFuDDKKDDuFKKKKKKFHO..",
-    "..OOOOOOOOOOOOOOOOOOOOOOOOOOOO..",
+    "...OOOOOOOOOOOOOOOOOOOOOOOOOO...",
+    "..OMMMMMMMMMMMMMMMMMMMMMMMMMMO..",
+    ".ONNNNNNNNNNNNNNNNNNNNNNNNNNNNO.",
+    "ONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNO",
+    "ONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNO",
+    "ONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNO",
+    "ONNNNNNNNNNNNNCCCCCCCCCCNNNNNNNO",
+    "ONNNNNNNNNNNNNCCCCCCCCCCKNNNNNNO",
+    "ONNNNNNNNNNNNNCCCCKKKKCCCCNNNNNO",
+    "ONNNNNAAAAAANNCCCCKNNNCCCCKNNNNO",
+    "ONNNNNaaaaaaNNCCCCKNNNCCCCKNNNNO",
+    "ONNNNNNNNNNNNNCCCCKNNNCCCCKNNNNO",
+    "ONNNNNNNNNNNNNCCCCKNNNCCCCKNNNNO",
+    "ONNNNNNNNNNNNNCCCCKNNNCCCCKNNNNO",
+    "ONNNAAAAAAAANNCCCCCCCCCCKKKNNNNO",
+    "ONNNaaaaaaaaNNCCCCCCCCCCKNNNNNNO",
+    "ONNNNNNNNNNNNNCCCCCCCCKKKNNNNNNO",
+    "ONNNNNNNNNNNNNCCCCCCCCKNNNNNNNNO",
+    "ONNNNNNNNNNNNNCCCCKKCCCCNNNNNNNO",
+    "ONNNNNAAAAAANNCCCCKNCCCCKNNNNNNO",
+    "ONNNNNaaaaaaNNCCCCKNNKCCCCNNNNNO",
+    "ONNNNNNNNNNNNNCCCCKNNNCCCCKNNNNO",
+    "ONNNNNNNNNNNNNCCCCKNNNCCCCKNNNNO",
+    "ONNNNNNNNNNNNNCCCCKNNNCCCCKNNNNO",
+    "ONNNNNNNNNNNNNNKKKKNNNNKKKKNNNNO",
+    "ONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNO",
+    "ONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNO",
+    "ONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNO",
+    "ONNNNNNNNNNNNNNNNNNNNNNNNNNNNNNO",
+    ".ONNNNNNNNNNNNNNNNNNNNNNNNNNNNO.",
+    "..ONNNNNNNNNNNNNNNNNNNNNNNNNNO..",
+    "...OOOOOOOOOOOOOOOOOOOOOOOOOO...",
 ]
 
-# Mark 16x16 (favicon): mesmas massas de cor, janelas 2x2 sem moldura.
 MARK_16 = [
-    ".........qGgGq..",
-    "..........pWWp..",
-    "..JJJJJJJJJJJJ..",
-    ".JLLLLLLLLLLLLJ.",
-    "JRRRRRRRRRRRRRRJ",
-    "JJJJJJJJJJJJJJJJ",
-    ".OffffffffffffO.",
-    ".OHYYFFYYFFYYHO.",
-    ".OHyyFFyyFFyyHO.",
-    "bwwwwwwwwwwwwwwb",
-    ".OHSSFFSSFFYYHO.",
-    ".OHssFFssFFyyHO.",
-    "bwwwwJUUUUJwwwwb",
-    ".OHYYFuDLuFYYHO.",
-    ".OHyyFuLDuFyyHO.",
-    ".OOOOOOOOOOOOOO.",
+    "..OOOOOOOOOOOO..",
+    ".OMMMMMMMMMMMMO.",
+    "ONNNNNNNNNNNNNNO",
+    "ONNNNNNCCCCCNNNO",
+    "ONNAAANCCKKCCNNO",
+    "ONNNNNNCCKNCCKNO",
+    "ONNNNNNCCKNCCKNO",
+    "ONAAAANCCCCCKKNO",
+    "ONNNNNNCCCCKKNNO",
+    "ONNNNNNCCKCCNNNO",
+    "ONNAAANCCKNCCNNO",
+    "ONNNNNNCCKNCCKNO",
+    "ONNNNNNNKKNNKKNO",
+    "ONNNNNNNNNNNNNNO",
+    ".ONNNNNNNNNNNNO.",
+    "..OOOOOOOOOOOO..",
 ]
 
 # Fonte bitmap proporcional (maiúsculas 5x7). Célula de 9 linhas: maiúsculas e ascendentes nas
@@ -296,7 +305,7 @@ def signage() -> Image.Image:
 
 def mark(size: int) -> Image.Image:
     if size == 32:
-        return render_map(MARK_32)
+        return render_map(MARK_32, MARK_PALETTE)
     if size == 16:
-        return render_map(MARK_16)
+        return render_map(MARK_16, MARK_PALETTE)
     raise ValueError(f"mark desenhado só existe em 16 e 32 px (pedido: {size})")
