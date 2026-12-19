@@ -35,9 +35,9 @@ import { loadHeadlessScreen } from './pty/screen';
 import { openMainAgent, SessionHistory } from './sources/history';
 import { HistorySet, SourceSet } from './sources/source';
 import { createPermissionRoutes } from './permissions/http';
-import { NEEDS_YOU, noticePush } from './push/notices';
 import { createPushRoutes } from './push/routes';
 import { createPushService } from './push/service';
+import { wirePush } from './push/wire';
 import { PermissionRegistry } from './permissions/registry';
 import { codexAccountOf } from './codex/http';
 import { HOOK_KEY_FILE, loadHookKey } from './codex/key';
@@ -490,18 +490,20 @@ const projectSizes = createProjectSizes();
 // <dataDir>/push-vapid.json, gerado na primeira vez a 600. HABBLAUD_PUSH=0 devolve undefined: nenhuma rota
 // /api/push/* existe e a página não mostra a seção.
 const push = createPushService({ dataDir: config.dataDir, env: process.env, log: (msg) => log.info(msg) });
-if (push) {
-  // Único tipo do Habblaud: alguém precisa de você. Extensões registram os seus com push.registerType.
-  push.registerType({ id: NEEDS_YOU, label: tr('Alguém precisa de você'), enabled: true, ttlS: 600, urgency: 'high' });
-  // Os avisos só saem do escritório pelo commit() que o Hub drena, então é no Hub que se escuta (http/sse.ts). O
-  // texto do aviso NÃO atravessa: push/notices.ts monta a notificação a partir do nome do agente e de mais nada.
-  hub.onNotice((n) => {
-    const text = noticePush(n, (id) => office.get(id)?.name);
-    // `.catch()` obrigatório: em Node 22 uma promessa rejeitada sem tratamento mata o processo, e um aviso de nível
-    // `alert` chega a cada agente que pede resposta.
-    if (text) push.notify(NEEDS_YOU, text).catch((err) => log.warn(tr('Falha ao enviar notificação: {0}', [errMsg(err)])));
-  });
-}
+// Tipos e escutas em push/wire.ts: "alguém precisa de você" (avisos de nível alert, inclusive dos agentes das máquinas
+// espelhadas), "terminou um trabalho longo", "uso perto do limite" e o resumo do dia às 18h (America/Sao_Paulo).
+const pushWired = push
+  ? wirePush({
+      push,
+      onNotice: (cb) => hub.onNotice(cb),
+      onSnapshot: (cb) => hub.onSnapshot(cb),
+      snapshot: () => hub.current(),
+      agentName: (id) => office.get(id)?.name,
+      roomsOfDay: (day, tz) => stats.day(day, tz, 'real')?.stats.rooms,
+      dataDir: config.dataDir,
+      log: (msg) => log.warn(msg),
+    })
+  : undefined;
 
 const api = createApiHandler({
   renameRoom: (id, name) => {
@@ -750,6 +752,8 @@ function shutdown(signal: string): void {
   shuttingDown = true;
   log.info(tr('Encerrando ({0})…', [signal]));
   clearInterval(ticker);
+  pushWired?.stop();
+  push?.stop();
   stats.stop();
   agents.stop();
   accounts.stop();

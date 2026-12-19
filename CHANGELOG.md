@@ -12,6 +12,12 @@ do meio (0.**3**.0).
 
 ### Adicionado
 
+- **Avisos novos no celular**: "Uso perto do limite" (a conta passou de 80% e de 95% do limite das 5 horas ou da
+  semana, um aviso por vez em cada janela), "Terminou um trabalho longo" (um agente que trabalhou 5 minutos ou mais
+  parou, com o nome dele e do projeto) e "Resumo do dia às 18h" (por projeto, quantas conversas trabalharam hoje e
+  quantas esperam você). Cada um tem a sua chave em Configurações e todos vêm ligados. Os avisos levam só nomes e
+  números, nunca o texto da conversa.
+
 - **Botões rápidos na caixa de mensagem**: "Pode seguir", "Resumo em 3 linhas" e "Próximo passo?" mandam o texto
   num toque, sem apagar o que você estava escrevendo. Como qualquer mensagem, se o agente estiver ocupado ela entra na
   fila e só chega quando ele terminar (não existe botão de "parar": pelo painel não dá para interromper um agente).
