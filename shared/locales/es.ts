@@ -604,8 +604,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Não deu: {0}": "No se pudo: {0}",
 
   // client/src/ui/rows.ts
-  "ocioso {0}": "ocioso {0}",
-  "Ocioso há {0}": "Ocioso desde hace {0}",
   "{0}, há {1}": "{0}, desde hace {1}",
   "agente principal": "agente principal",
   "subagente {0}": "subagente {0}",
@@ -828,14 +826,7 @@ export const ES: Readonly<Record<string, string>> = {
   // client/src/ui/topbar.ts
   "sala": "sala",
   "salas": "salas",
-  "Salas abertas (uma por projeto)": "Salas abiertas (una por proyecto)",
-  "Agentes no escritório (principais e subagentes)": "Agentes en la oficina (principales y subagentes)",
   "trabalhando": "trabajando",
-  "Agentes processando um pedido agora": "Agentes procesando una solicitud ahora mismo",
-  "Subagentes em atividade": "Subagentes en actividad",
-  "precisa de você": "te necesita",
-  "precisam de você": "te necesitan",
-  "Agentes esperando sua resposta no terminal": "Agentes esperando tu respuesta en la terminal",
   "Agentes de demonstração ligados (desligue em Configurações)": "Agentes de demostración activados (desactívalos en Configuración)",
   "Resumo do escritório": "Resumen de la oficina",
   "{0}. Clique para ir até o primeiro.": "{0}. Haz clic para ir al primero.",
@@ -4014,4 +4005,11 @@ export const ES: Readonly<Record<string, string>> = {
   "Respondeu": "Respondió",
   "Terminou": "Terminó",
   "Offline": "Sin conexión",
+  "Agentes esperando sua resposta (permissão ou pergunta)": "Agentes esperando tu respuesta (permiso o pregunta)",
+  "Precisam de você": "Te necesitan",
+  "Sessões paradas, com o turno terminado": "Sesiones paradas, con el turno terminado",
+  "Sessões processando um pedido agora": "Sesiones procesando un pedido ahora",
+  "Terminaram": "Terminaron",
+  "sem leitura de uso ainda": "sin lectura de uso todavía",
+  "Última novidade: {0}": "Última novedad: {0}",
 };

@@ -71,6 +71,8 @@ export interface WorldApi {
   onSelect(cb: (sel: Selection) => void): () => void;
   /** Agente sob o cursor (para tooltips da UI). */
   onHover(cb: (agentId: string | null) => void): () => void;
+  /** Destaca um agente como se o mouse estivesse em cima dele (hover num cartão da lista); null apaga. */
+  highlight?(agentId: string | null): void;
   focusAgent(id: string, opts?: { follow?: boolean }): void;
   focusRoom(id: string): void;
   /** Enquadra o prédio inteiro. */

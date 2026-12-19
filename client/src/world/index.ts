@@ -80,6 +80,8 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
   let cues = new SoundCues(sim, camera);
   let selection: Selection = null;
   let hover: string | null = null;
+  /** Destaque vindo da lista lateral (mouse num cartão): vale enquanto o mouse não está sobre ninguém no mapa. */
+  let listHover: string | null = null;
   let mouse: { x: number; y: number } | null = null;
   let raf = 0;
   /** Próximo quadro agendado num setTimeout (ritmo abaixo de 30 qps); 0 = nenhum. */
@@ -379,14 +381,14 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
       camera.update(real, followCh ? camera.centerFor(followCh.x, followCh.y - 12, camera.zoom) : null, realDt);
       // seguir alguém andando ou a câmera deslizando: 30 qps aí viraria tranco
       cameraMoved = Math.abs(camera.x - cx) + Math.abs(camera.y - cy) > 0.01 || Math.abs(camera.zoom - cz) > 1e-4;
-      renderer.frame(now, dt, options, { agent: selection?.type === 'agent' ? selection.id : null, room: selection?.type === 'room' ? selection.id : null, hover });
+      renderer.frame(now, dt, options, { agent: selection?.type === 'agent' ? selection.id : null, room: selection?.type === 'room' ? selection.id : null, hover: hover ?? listHover });
       if (scene) {
         // economia: o mundo (1×) é ampliado sem suavizar; os textos vêm depois, na densidade da tela
         view.setTransform(1, 0, 0, 1, 0, 0);
         view.imageSmoothingEnabled = false;
         view.drawImage(scene, 0, 0, canvas.width, canvas.height);
       }
-      overlay.draw(now, options, { agent: selection?.type === 'agent' ? selection.id : null, room: selection?.type === 'room' ? selection.id : null, hover }, viewDpr);
+      overlay.draw(now, options, { agent: selection?.type === 'agent' ? selection.id : null, room: selection?.type === 'room' ? selection.id : null, hover: hover ?? listHover }, viewDpr);
       renderer.pruneHeads();
       // No timelapse o mundo fica mudo: o teclado e o elevador em alta velocidade só fariam barulho.
       if (soundCbs.size && !playback) cues.update(now, (c) => soundCbs.forEach((cb) => cb(c)));
@@ -475,6 +477,11 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
     onHover: (cb) => {
       hoverCbs.add(cb);
       return () => void hoverCbs.delete(cb);
+    },
+    highlight: (id) => {
+      if (id === listHover) return;
+      listHover = id;
+      wake();
     },
     focusAgent,
     focusRoom,

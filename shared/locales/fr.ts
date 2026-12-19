@@ -577,8 +577,6 @@ export const FR: Readonly<Record<string, string>> = {
   "Não deu: {0}": "Échec : {0}",
 
   // client/src/ui/rows.ts
-  "ocioso {0}": "inactif depuis {0}",
-  "Ocioso há {0}": "Inactif depuis {0}",
   "{0}, há {1}": "{0}, depuis {1}",
   "agente principal": "agent principal",
   "subagente {0}": "sous-agent {0}",
@@ -776,14 +774,7 @@ export const FR: Readonly<Record<string, string>> = {
   // client/src/ui/topbar.ts
   "sala": "salle",
   "salas": "salles",
-  "Salas abertas (uma por projeto)": "Salles ouvertes (une par projet)",
-  "Agentes no escritório (principais e subagentes)": "Agents dans le bureau (principaux et sous-agents)",
   "trabalhando": "au travail",
-  "Agentes processando um pedido agora": "Agents qui traitent une demande en ce moment",
-  "Subagentes em atividade": "Sous-agents en activité",
-  "precisa de você": "a besoin de vous",
-  "precisam de você": "ont besoin de vous",
-  "Agentes esperando sua resposta no terminal": "Agents qui attendent votre réponse dans le terminal",
   "Agentes de demonstração ligados (desligue em Configurações)": "Agents de démonstration activés (désactivez-les dans Réglages)",
   "Resumo do escritório": "Résumé du bureau",
   "{0}. Clique para ir até o primeiro.": "{0}. Cliquez pour aller au premier.",
@@ -4030,4 +4021,11 @@ export const FR: Readonly<Record<string, string>> = {
   "Respondeu": "A répondu",
   "Terminou": "Terminé",
   "Offline": "Hors ligne",
+  "Agentes esperando sua resposta (permissão ou pergunta)": "Agents qui attendent votre réponse (autorisation ou question)",
+  "Precisam de você": "Ont besoin de vous",
+  "Sessões paradas, com o turno terminado": "Sessions à l'arrêt, tour terminé",
+  "Sessões processando um pedido agora": "Sessions en train de traiter une demande",
+  "Terminaram": "Terminées",
+  "sem leitura de uso ainda": "pas encore de relevé d'utilisation",
+  "Última novidade: {0}": "Dernière nouveauté : {0}",
 };

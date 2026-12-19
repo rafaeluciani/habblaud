@@ -10,7 +10,8 @@ import { moveRoom, orderRooms } from './roomorder';
 import { h, iconButton, KeyedList, setAttr, setHidden, setStyleVar, setText, setTitle } from './dom';
 import { plural, shortPath } from './format';
 import { ICONS } from './icons';
-import { groupRooms, subLevels, type AgentNode, type RoomGroup } from './model';
+import { groupRooms, needsYouAgents, roomPathHint, subLevels, type AgentNode, type RoomGroup } from './model';
+import { focusPermission } from './permission';
 import { officeIsEmpty } from './overlays';
 import { createAgentRow, updateAgentRow } from './rows';
 import { createAccountChip, createProgress, updateAccountChip, updateProgress } from './widgets';
@@ -66,6 +67,12 @@ export class Sidebar implements UiComponent {
   private dismissedLine: HTMLElement;
   private dismissedText: HTMLElement;
   private lastSelKey = '';
+  /** Faixa "Precisa de você · N" no topo da lista: quem espera o humano, primeiro e na cor de alerta. */
+  private needs: HTMLElement;
+  private needsCount: HTMLElement;
+  private needsList: KeyedList<AgentInfo>;
+  /** Agente destacado no mapa pelo mouse em cima do cartão. */
+  private hovered: string | null = null;
 
   constructor(private ctx: UiContext) {
     this.input = h('input', {
@@ -114,6 +121,27 @@ export class Sidebar implements UiComponent {
     });
 
     this.scroller = h('div', { class: 'ui-side__scroll' });
+    this.needsCount = h('span', { class: 'ui-needs__count' });
+    const needsItems = h('ul', { class: 'ui-needs__list' });
+    this.needs = h(
+      'section',
+      { class: 'ui-needs', hidden: true, attrs: { 'aria-label': tr('Precisa de você') } },
+      h('h3', { class: 'ui-needs__title' }, h('span', { class: 'ui-needs__icon', text: '!', attrs: { 'aria-hidden': 'true' } }), h('span', { text: tr('Precisa de você') }), this.needsCount),
+      needsItems,
+    );
+    this.needsList = new KeyedList<AgentInfo>(needsItems, {
+      key: (a) => a.id,
+      create: (a) => h('li', { class: 'ui-needs__item' }, createAgentRow(a, (id) => this.pickNeeds(id), 'sm')),
+      update: (li, a) => this.updateRow(li.firstElementChild as HTMLElement, a),
+    });
+    this.scroller.append(this.needs);
+    // Mouse num cartão: o personagem fica destacado no mapa (como se o mouse estivesse em cima dele).
+    this.scroller.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const id = (e.target as Element | null)?.closest<HTMLElement>('.ui-agent')?.dataset.id ?? null;
+      this.highlight(id);
+    });
+    this.scroller.addEventListener('pointerleave', () => this.highlight(null));
     const list = h('div', { class: 'ui-rooms', role: 'list', attrs: { 'aria-label': tr('Salas') } });
     this.scroller.append(list);
     this.rooms = new KeyedList<RoomGroup>(list, {
@@ -174,6 +202,7 @@ export class Sidebar implements UiComponent {
     this.shownRooms = groups.map((g) => g.room.id);
     this.rooms.sync(groups);
 
+    this.renderNeeds(hidden);
     this.renderDismissed();
     const filtering = this.query.trim().length > 0 || hidden.size > 0;
     const total = (snap?.agents.length ?? 0) - this.ctx.dismissed.size;
@@ -205,6 +234,28 @@ export class Sidebar implements UiComponent {
         target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
     }
+  }
+
+  /** Faixa "Precisa de você · N": some quando ninguém está esperando. */
+  private renderNeeds(hidden: ReadonlySet<string>): void {
+    const list = needsYouAgents(this.ctx.store.snapshot?.agents ?? [], this.ctx.dismissed).filter((a) => !hidden.has(a.account));
+    setHidden(this.needs, list.length === 0);
+    setText(this.needsCount, list.length ? `· ${list.length}` : '');
+    this.needsList.sync(list);
+  }
+
+  /** Clique num cartão da faixa: abre o pedido (permissão/pergunta) ou a ficha do agente. */
+  private pickNeeds(id: string): void {
+    const a = this.ctx.agent(id);
+    if (a?.permission) focusPermission(this.ctx, id);
+    else this.ctx.select({ type: 'agent', id }, { focus: true });
+    if (this.ctx.isNarrow()) this.ctx.togglePanel('sidebar', false);
+  }
+
+  private highlight(id: string | null): void {
+    if (id === this.hovered) return;
+    this.hovered = id;
+    this.ctx.world.highlight?.(id);
   }
 
   /** Linha "N dispensados · Trazer de volta" no fim da lista (só os principais contam). */
@@ -278,7 +329,10 @@ export class Sidebar implements UiComponent {
     const present = g.agents.filter((a) => a.status !== 'offline').length;
     setText(r.count, String(present));
     setTitle(r.count, plural(present, tr('agente'), tr('agentes')));
-    setText(r.path, shortPath(g.room.path));
+    // "projeto:Waters Edge" embaixo da sala Waters Edge só repete o nome: some.
+    const path = roomPathHint(g.room, shortPath(g.room.path));
+    setText(r.path, path);
+    setHidden(r.path, !path);
     setTitle(r.head, tr('{0}\nClique para ver a sala', [g.room.path]));
     setAttr(r.head, 'aria-label', tr('Sala {0}, {1}', [g.room.name, plural(present, tr('agente'), tr('agentes'))]));
     r.accs.sync(g.accounts.map((id) => this.ctx.account(id) ?? id));

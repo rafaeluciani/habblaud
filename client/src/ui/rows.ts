@@ -5,19 +5,17 @@
 import type { AccountInfo, AgentInfo } from '../../../shared/types';
 import { createAvatar, updateAvatar, type AvatarSize } from './avatar';
 import { h, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom';
-import { formatDuration } from './format';
-import { activityFallback, agentNameTip, settledActivity, shellLine, shellWaitIn, statusLabel } from './model';
+import { formatDuration, relativeTime } from './format';
+import { activityFallback, agentNameTip, lastChangeAt, presence, presenceLabel, settledActivity, shellLine, shellWaitIn, statusLabel } from './model';
 import { replyActivity } from './reply';
 import {
   createAccountChip,
   createActivityLine,
   createRoleBadge,
-  createStatusDot,
   updateAccountChip,
   updateActivityLine,
   updateRoleBadge,
   updateShellActivityLine,
-  updateStatusDot,
 } from './widgets';
 import { tr } from '../../../shared/i18n';
 
@@ -26,11 +24,12 @@ interface RowRefs {
   name: HTMLElement;
   chip: HTMLElement;
   role: HTMLElement;
-  dot: HTMLElement;
+  /** Selo com a situação em palavras (Trabalhando, Precisa de você, Terminou, Offline). */
+  pill: HTMLElement;
   activity: HTMLElement;
   /** Título da sessão (do que se trata), como no hover do personagem. */
   task: HTMLElement;
-  /** Há quanto tempo está ocioso (no lugar do "Principal"). */
+  /** Última novidade do principal ("há 3 min"), no lugar do antigo "Principal". */
   since: HTMLElement;
   size: AvatarSize;
 }
@@ -42,7 +41,7 @@ export function createAgentRow(agent: AgentInfo, onPick: (id: string) => void, s
   const name = h('span', { class: 'ui-agent__name' });
   const chip = createAccountChip('sm');
   const role = createRoleBadge();
-  const dot = createStatusDot();
+  const pill = h('span', { class: 'ui-presence' });
   const activity = createActivityLine();
   const task = h('span', { class: 'ui-agent__task', hidden: true });
   const since = h('span', { class: 'ui-agent__since', hidden: true });
@@ -50,12 +49,11 @@ export function createAgentRow(agent: AgentInfo, onPick: (id: string) => void, s
     'button',
     { class: 'ui-agent', type: 'button' },
     avatar,
-    h('span', { class: 'ui-agent__main' }, h('span', { class: 'ui-agent__top' }, name, chip, since, role), task, activity),
-    dot,
+    h('span', { class: 'ui-agent__main' }, h('span', { class: 'ui-agent__top' }, name, chip, since, role, pill), task, activity),
   );
   row.dataset.id = agent.id;
   row.addEventListener('click', () => onPick(row.dataset.id!));
-  refs.set(row, { avatar, name, chip, role, dot, activity, task, since, size });
+  refs.set(row, { avatar, name, chip, role, pill, activity, task, since, size });
   return row;
 }
 
@@ -86,17 +84,21 @@ export function updateAgentRow(
   setText(r.task, title);
   setTitle(r.task, title);
   setHidden(r.task, !title);
-  // Agente principal ocioso há 1 min ou mais: o tempo aparece no lugar do "Principal".
-  const idleFor = agent.kind === 'main' && agent.status === 'idle' && agent.statusSince ? now - agent.statusSince : 0;
-  const showIdle = idleFor >= 60_000;
-  setText(r.since, showIdle ? tr('ocioso {0}', [formatDuration(idleFor)]) : '');
-  setTitle(r.since, showIdle ? tr('Ocioso há {0}', [formatDuration(idleFor)]) : '');
-  setHidden(r.since, !showIdle);
-  setHidden(r.role, showIdle || (agent.kind === 'sub' && !!agent.codexProfileName && !agent.background));
-  // Esperando um shell (ou parado num comando longo): ampulheta no ponto e o cronômetro na linha de atividade.
+  // Principal: quando foi a última novidade ("há 3 min") no lugar do "Principal"; subagente mantém o papel (ajudante).
+  const main = agent.kind === 'main';
+  const changed = main ? lastChangeAt(agent) : 0;
+  const ago = changed > 0 ? (now - changed < 60_000 ? tr('agora') : relativeTime(changed, now)) : '';
+  setText(r.since, ago);
+  setTitle(r.since, ago ? tr('Última novidade: {0}', [ago]) : '');
+  setHidden(r.since, !ago);
+  setHidden(r.role, main || (!!agent.codexProfileName && !agent.background));
+  // Esperando um shell (ou parado num comando longo): o cronômetro na linha de atividade.
   const wait = shellWaitIn(agent, agents, now);
   const status = wait ? 'shell' : agent.status;
-  updateStatusDot(r.dot, status);
+  const p = presence(agent);
+  setText(r.pill, presenceLabel(p));
+  setVariant(r.pill, 'ui-presence--', p);
+  setVariant(row, 'is-p-', p);
   // Turno terminado com uma pergunta esperando resposta: a linha mostra a pergunta, não o último passo dele.
   const asking = wait ? undefined : replyActivity(agent);
   if (wait) updateShellActivityLine(r.activity, wait, now);
