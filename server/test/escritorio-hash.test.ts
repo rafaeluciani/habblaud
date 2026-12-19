@@ -1,6 +1,6 @@
 // server/test/escritorio-hash.test.ts
 import { describe, expect, it } from 'vitest';
-import { formatEntry, generate, MIN_SECRET, NAME_RE, parseArgs } from '../../scripts/escritorio-hash';
+import { formatEntry, generate, machineNameWarning, MIN_SECRET, NAME_RE, parseArgs } from '../../scripts/escritorio-hash';
 import { parsePasswordHash, verifyPassword } from '../remote/password';
 
 describe('escritorio-hash', () => {
@@ -32,5 +32,14 @@ describe('escritorio-hash', () => {
     await expect(generate('gabriel', 'curto', 10)).rejects.toThrow(String(MIN_SECRET));
     expect(NAME_RE.test('maquina-1')).toBe(true);
     expect(NAME_RE.test('-x')).toBe(false);
+  });
+
+  it('HSH-05 machineNameWarning avisa só quando o nome serve ao painel mas não a MACHINE_RE', () => {
+    expect(machineNameWarning('maquina-1')).toBeUndefined();
+    expect(machineNameWarning('Gabriel')).toBeUndefined();
+    const w = machineNameWarning('rafael.luciani');
+    expect(w).toMatch(/HABBLAUD_REMOTE_USERS/);
+    expect(w).toMatch(/HABBLAUD_MIRROR_TOKENS/);
+    expect(machineNameWarning('rafa_1')).toBeDefined();
   });
 });
