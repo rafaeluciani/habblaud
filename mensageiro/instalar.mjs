@@ -60,11 +60,12 @@ function execPadrao(cmd, args) {
 }
 
 /**
- * ctx: { home, platform, nodePath, scriptPath, uid, exec(cmd, args) → {status, stdout}, log(msg) }.
+ * ctx: { home, platform, nodePath, scriptPath, uid, exec(cmd, args) → {status, stdout}, log(msg), sleep?(ms) }.
  * Devolve o código de saída (0 ok, 1 erro de uso/plataforma, 2 config inválida).
  */
 export function run(cmd, ctx) {
   const { home, platform, nodePath, scriptPath, uid, exec, log } = ctx;
+  const sleep = ctx.sleep ?? (() => {});
   if (platform !== 'darwin') {
     log('o instalador automático é só para macOS (launchd). Em outro sistema, deixe "node mensageiro/index.mjs" rodando num serviço seu.');
     return 1;
@@ -84,7 +85,13 @@ export function run(cmd, ctx) {
     writeFileSync(plist, gerarPlist({ nodePath, scriptPath, home }));
     chmodSync(plist, 0o600);
     exec('launchctl', ['bootout', `${dominio}/${LABEL}`]); // ignora erro: pode não estar carregado
-    const r = exec('launchctl', ['bootstrap', dominio, plist]);
+    // O bootout termina em segundo plano: reinstalando, o bootstrap logo depois pode falhar (código 5) enquanto o
+    // serviço antigo ainda está saindo. Tenta de novo algumas vezes, com 1 s entre as tentativas.
+    let r = exec('launchctl', ['bootstrap', dominio, plist]);
+    for (let i = 0; r.status !== 0 && i < 5; i++) {
+      sleep(1000);
+      r = exec('launchctl', ['bootstrap', dominio, plist]);
+    }
     if (r.status !== 0) {
       log(`launchctl bootstrap falhou (código ${r.status}). Tente: launchctl bootstrap ${dominio} ${plist}`);
       return 1;
@@ -118,6 +125,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     nodePath: process.execPath,
     scriptPath: resolve(dirname(fileURLToPath(import.meta.url)), 'index.mjs'),
     uid: typeof process.getuid === 'function' ? process.getuid() : 501,
+    sleep: (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
     exec: execPadrao,
     log: console.log,
   });

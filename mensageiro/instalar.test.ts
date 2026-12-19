@@ -59,6 +59,25 @@ describe('instalar.mjs', () => {
     ]);
   });
 
+  it('INS-04 install tenta o bootstrap de novo enquanto o serviço antigo ainda está saindo (código 5)', () => {
+    const { home, execs, c } = ctx();
+    writeFileSync(join(home, '.habblaud', 'mensageiro.json'), JSON.stringify({ servidor: 'https://e.com', maquina: 'rafael', token: 't' }));
+    let falhas = 2;
+    const esperas: number[] = [];
+    const c2 = {
+      ...c,
+      exec: (cmd: string, args: string[]) => {
+        execs.push([cmd, ...args]);
+        if (args[0] === 'bootstrap' && falhas > 0) { falhas--; return { status: 5, stdout: '' }; }
+        return { status: 0, stdout: '' };
+      },
+      sleep: (ms: number) => { esperas.push(ms); },
+    };
+    expect(run('install', c2)).toBe(0);
+    expect(execs.filter((e) => e[1] === 'bootstrap')).toHaveLength(3);
+    expect(esperas).toEqual([1000, 1000]);
+  });
+
   it('INS-03 status e uninstall', () => {
     const { home, execs, c, out } = ctx();
     expect(run('status', c)).toBe(0);
