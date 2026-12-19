@@ -4070,4 +4070,5 @@ export const EN: Readonly<Record<string, string>> = {
   "Só leitura neste acesso.": "Read-only on this access.",
   "feito por {0} · {1}": "done by {0} · {1}",
   "{0} · {1}": "{0} · {1}",
+  "Resumo do dia falhou: {0}": "Daily summary failed: {0}",
 };

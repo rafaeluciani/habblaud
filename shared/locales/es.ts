@@ -4071,4 +4071,5 @@ export const ES: Readonly<Record<string, string>> = {
   "Só leitura neste acesso.": "Solo lectura en este acceso.",
   "feito por {0} · {1}": "hecho por {0} · {1}",
   "{0} · {1}": "{0} · {1}",
+  "Resumo do dia falhou: {0}": "El resumen del día falló: {0}",
 };

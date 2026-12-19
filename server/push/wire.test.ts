@@ -186,6 +186,28 @@ describe('wirePush: resumo do dia', () => {
     expect(again.sent).toHaveLength(1);
   });
 
+  it('erro ao montar o resumo vira linha de log, sem promessa rejeitada (nem no relógio)', async () => {
+    const logs: string[] = [];
+    const boom = (): never => {
+      throw new Error('disco torto');
+    };
+    const push = fakePush();
+    const w = wirePush({ push, onNotice: () => () => {}, onSnapshot: () => () => {}, snapshot: boom, agentName: () => undefined, roomsOfDay: boom, now: () => SIX_PM, log: (m) => logs.push(m), tickMs: 5 });
+    wired.push(w);
+    await expect(w.tick()).resolves.toBeUndefined();
+    expect(logs.some((l) => l.includes('disco torto'))).toBe(true);
+    expect(push.sent).toEqual([]);
+  });
+
+  it('falha no envio do resumo também só vira log', async () => {
+    const logs: string[] = [];
+    const push = { ...fakePush(), notify: async () => Promise.reject(new Error('sem rede')) };
+    const w = wirePush({ push, onNotice: () => () => {}, onSnapshot: () => () => {}, snapshot: () => ({ agents: [], rooms: [] }), agentName: () => undefined, roomsOfDay: () => rooms, now: () => SIX_PM, log: (m) => logs.push(m) });
+    wired.push(w);
+    await expect(w.tick()).resolves.toBeUndefined();
+    expect(logs.some((l) => l.includes('sem rede'))).toBe(true);
+  });
+
   it('sem pasta de dados funciona só na memória', async () => {
     const push = fakePush();
     const w = wirePush({ push, onNotice: () => () => {}, onSnapshot: () => () => {}, snapshot: () => ({ agents: [], rooms: [] }), agentName: () => undefined, roomsOfDay: () => rooms, now: () => SIX_PM });

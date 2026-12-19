@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Notice, OfficeSnapshot } from '../../shared/types';
 import type { RoomDayStats } from '../../shared/daystats';
 import { tr } from '../../shared/i18n';
+import { errMsg } from '../log';
 import { DAILY_SUMMARY, DIGEST_TZ, digestDue, digestNotice, digestRows, LONG_WORK_DONE, LongWorkAlerts, USAGE_LIMIT, UsageAlerts } from './alerts';
 import { NEEDS_YOU, noticePush } from './notices';
 import type { NotifyInput, PushService } from './service';
@@ -71,13 +72,19 @@ export function wirePush(w: PushWiring): PushWired {
 
   const file = w.dataDir ? join(w.dataDir, DIGEST_FILE) : undefined;
   let lastDay = readLastDay(file);
+  // Nunca rejeita: uma exceção aqui (snapshot, dados do dia, texto) vira linha de log. Em Node 22 uma promessa
+  // rejeitada sem tratamento derrubaria o servidor às 18h.
   const tick = async (): Promise<void> => {
-    const day = digestDue(now(), lastDay);
-    if (!day) return;
-    lastDay = day;
-    writeLastDay(file, day, w.log);
-    const notice = digestNotice(digestRows(w.roomsOfDay(day, DIGEST_TZ) ?? [], w.snapshot()));
-    if (notice) await w.push.notify(DAILY_SUMMARY, notice).catch((err) => w.log?.(tr('Falha ao enviar notificação: {0}', [(err as Error).message])));
+    try {
+      const day = digestDue(now(), lastDay);
+      if (!day) return;
+      lastDay = day;
+      writeLastDay(file, day, w.log);
+      const notice = digestNotice(digestRows(w.roomsOfDay(day, DIGEST_TZ) ?? [], w.snapshot()));
+      if (notice) await w.push.notify(DAILY_SUMMARY, notice);
+    } catch (err) {
+      w.log?.(tr('Resumo do dia falhou: {0}', [errMsg(err)]));
+    }
   };
   const timer = setInterval(() => void tick(), w.tickMs ?? DIGEST_TICK_MS);
   timer.unref?.();
