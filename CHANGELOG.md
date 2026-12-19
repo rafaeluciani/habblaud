@@ -12,6 +12,11 @@ do meio (0.**3**.0).
 
 ### Adicionado
 
+- **Painel redesenhado (RAFAGA).** Cada cartão traz um selo em palavras (Trabalhando, Precisa de você, Terminou,
+  Offline) e o tempo desde a última novidade; uma faixa "Precisa de você" no topo da lista leva direto a quem espera
+  resposta; a barra do topo mostra três números (Trabalhando / Precisam de você / Terminaram) e o uso do plano em caixas
+  compactas; passar o mouse num cartão destaca o personagem no mapa. Agente parado não mostra mais "Escrevendo a
+  resposta": aparece a primeira linha da resposta final com ✓.
 - **Escritório da agência (várias máquinas num painel).** Novo espelho de máquinas: cada Mac roda o **Mensageiro**
   (`npm run mensageiro:install`) que envia transcripts, registro de sessões e uso do plano para um Habblaud central;
   no servidor, `HABBLAUD_MIRROR_TOKENS=maquina:hash,...` liga as rotas `/api/mirror/*` (token por máquina, gerado
