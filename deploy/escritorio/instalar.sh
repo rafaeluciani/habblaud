@@ -11,6 +11,11 @@ APP=/opt/habblaud
 ENV_FILE=/etc/habblaud/escritorio.env
 
 if [[ $EUID -ne 0 ]]; then echo "rode como root (sudo bash instalar.sh)"; exit 1; fi
+if [[ -z "$DOMINIO" && -f $ENV_FILE ]]; then
+  # rodando de novo sem DOMINIO: mantém o domínio da instalação anterior (senão o Caddy trocaria para o sslip)
+  DOMINIO=$(sed -n 's/^HABBLAUD_ALLOWED_HOSTS=//p' "$ENV_FILE" | head -n 1 | cut -d, -f1 | tr -d "\"' ")
+  if [[ -n "$DOMINIO" ]]; then echo "DOMINIO não informado: usando $DOMINIO (da configuração existente)"; fi
+fi
 if [[ -z "$DOMINIO" ]]; then
   IP=$(curl -fsS https://api.ipify.org || hostname -I | awk '{print $1}')
   DOMINIO="${IP//./-}.sslip.io"
@@ -89,9 +94,10 @@ ufw --force enable >/dev/null
 systemctl enable fail2ban >/dev/null
 systemctl restart fail2ban
 
-if grep -q HASH_AQUI "$ENV_FILE"; then
+if grep -Eq '^[^#]*HASH_AQUI' "$ENV_FILE"; then
   echo
-  echo "FALTA: edite $ENV_FILE e troque cada HASH_AQUI pelo hash gerado com 'npm run escritorio:hash -- --name <nome>'."
+  echo "FALTA: edite $ENV_FILE e troque cada HASH_AQUI_... INTEIRO pela linha que 'npm run escritorio:hash -- --name <nome>'"
+  echo "imprime (ela já vem com o nome na frente: rafael:scrypt:...)."
   echo "Depois: systemctl restart habblaud && journalctl -u habblaud -f"
 else
   systemctl restart habblaud

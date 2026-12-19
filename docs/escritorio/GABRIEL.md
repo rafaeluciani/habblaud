@@ -1,6 +1,7 @@
 # Para o Gabriel: ligar o seu Mac ao escritório
 
-Cole isto no Claude Code (na pasta inicial, `cd ~`), trocando SEU-DOMINIO e SEGREDO pelo que o Rafael mandar:
+Cole isto no Claude Code (na pasta inicial, `cd ~`), trocando SEU-DOMINIO e SEGREDO pelo que o Rafael mandar.
+Antes, o repositório `rafaeluciani/habblaud` precisa estar público no GitHub; sem isso o clone do passo 1 falha.
 
 ---
 
@@ -19,8 +20,8 @@ Requisito: Node 22.12 ou mais novo (`node -v`). Se for mais velho, instale pelo 
 
 Bom saber (me avise se algo disto me afetar):
 
-- Pastas de projeto com acento ou símbolos no nome (fora de letras sem acento, números, espaço e `. _ ~ @ + -`) não
-  vão para o painel; o Mensageiro pula a pasta e deixa uma linha no log.
+- Arquivos ou pastas com acento ou símbolos no nome (fora de letras sem acento, números, espaço e `. _ ~ @ + -`) não
+  vão para o painel; o Mensageiro pula esse arquivo e deixa uma linha no log para cada um.
 - Na primeira vez, só vão as conversas mexidas nos últimos 7 dias; o histórico mais antigo fica só no Mac.
 - O Mensageiro que liga sozinho com o Mac só enxerga a pasta padrão `~/.claude`; `CLAUDE_CONFIG_DIR` do terminal não
   vale para ele.

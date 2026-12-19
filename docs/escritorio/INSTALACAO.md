@@ -28,8 +28,11 @@ manda para o servidor os arquivos que o Habblaud lê.
     npm run escritorio:hash -- --name gabriel    # segredo da MÁQUINA do Gabriel
     ```
 
-   Cada comando imprime uma linha `nome:scrypt:...`. Cole as duas primeiras em `HABBLAUD_REMOTE_USERS` e as duas
-   últimas em `HABBLAUD_MIRROR_TOKENS` dentro de `/etc/habblaud/escritorio.env` (`nano /etc/habblaud/escritorio.env`).
+   Cada comando imprime uma linha `nome:scrypt:...`, já com o nome na frente. Abra o arquivo com
+   `nano /etc/habblaud/escritorio.env` e troque cada marcador INTEIRO pela linha certa: `HASH_AQUI_PAINEL_RAFAEL` e
+   `HASH_AQUI_PAINEL_GABRIEL` (em `HABBLAUD_REMOTE_USERS`) pelas duas primeiras; `HASH_AQUI_MAQUINA_RAFAEL` e
+   `HASH_AQUI_MAQUINA_GABRIEL` (em `HABBLAUD_MIRROR_TOKENS`) pelas duas últimas. Não escreva o nome de novo antes da
+   linha: `rafael:rafael:scrypt:...` é recusado e desliga o painel.
    Cada senha ou segredo precisa ter pelo menos 12 caracteres. Nome de máquina: só letras minúsculas, números e hífen
    (até 32, sem começar com hífen), igual ao `maquina` do `mensageiro.json` daquele Mac. O painel precisa das duas
    listas: se só `HABBLAUD_MIRROR_TOKENS` estiver preenchida, o servidor avisa no log, e sem a lista de login nem o
@@ -38,13 +41,18 @@ manda para o servidor os arquivos que o Habblaud lê.
 
 ## 2. Cada Mac (Rafael e Gabriel)
 
+Precisa do Node 22.12 ou mais novo (`node -v`); se for mais velho, instale pelo site nodejs.org antes. Se a pasta
+`~/agencia-escritorio/habblaud` já existe, pule o `git clone` e rode `git pull` dentro dela. No `mensageiro.json`,
+troque `NOME-DA-MAQUINA` por `rafael` no Mac do Rafael e por `gabriel` no do Gabriel (o mesmo nome do hash da
+máquina), e `SEGREDO-DA-MAQUINA` pelo segredo daquela máquina.
+
 ```bash
 git clone -b escritorio https://github.com/rafaeluciani/habblaud.git ~/agencia-escritorio/habblaud
 cd ~/agencia-escritorio/habblaud
 npm ci
 mkdir -p ~/.habblaud
 cat > ~/.habblaud/mensageiro.json <<'EOF'
-{ "servidor": "https://SEU-DOMINIO", "maquina": "rafael", "token": "SEGREDO-DA-MAQUINA" }
+{ "servidor": "https://SEU-DOMINIO", "maquina": "NOME-DA-MAQUINA", "token": "SEGREDO-DA-MAQUINA" }
 EOF
 chmod 600 ~/.habblaud/mensageiro.json
 npm run mensageiro:install
@@ -56,8 +64,8 @@ no Mac (grava `~/.habblaud/usage`, que o Mensageiro envia).
 
 Bom saber:
 
-- Pastas de projeto com acento ou símbolos no nome (fora de letras sem acento, números, espaço e `. _ ~ @ + -`) não
-  aparecem no painel: o Mensageiro pula a pasta e deixa uma linha no log.
+- Arquivos ou pastas com acento ou símbolos no nome (fora de letras sem acento, números, espaço e `. _ ~ @ + -`) não
+  aparecem no painel: o Mensageiro pula esse arquivo e deixa uma linha no log para cada um.
 - Na primeira vez, só vão as conversas mexidas nos últimos 7 dias. O histórico mais antigo fica só no Mac.
 - O Mensageiro que liga sozinho com o Mac só enxerga a pasta padrão `~/.claude`. Se alguém usa `CLAUDE_CONFIG_DIR`
   no terminal para apontar outra pasta, isso não vale para ele.
