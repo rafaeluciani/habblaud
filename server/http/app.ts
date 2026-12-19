@@ -107,7 +107,17 @@ export interface ApiDeps {
    * Porta remota com login (http/remote.ts): `is` diz se a requisição chegou por ela (já autenticada); `allows`, o que
    * HABBLAUD_REMOTE_ALLOW libera. Requisição remota nunca vale pelo Host: só pelo que `allows` liberar.
    */
-  remote?: { is(req: IncomingMessage): boolean; allows(feature: RemoteFeature): boolean };
+  remote?: {
+    is(req: IncomingMessage): boolean;
+    allows(feature: RemoteFeature): boolean;
+    /** Nome da máquina quando a requisição entrou por token de máquina (Mensageiro); ausente nas demais. */
+    machine?(req: IncomingMessage): string | undefined;
+  };
+  /**
+   * Rotas do espelho de máquinas (/api/mirror/*, server/mirror/http.ts). Ausente = HABBLAUD_MIRROR_TOKENS vazio: 404.
+   * Só requisições identificadas como máquina chegam nelas.
+   */
+  mirror?: (req: IncomingMessage, res: ServerResponse, path: string, machine: string) => void;
   /**
    * Rotas do Habblaud World (/api/world/*, server/world/http.ts). Ausente = HABBLAUD_WORLD=0: 404 em todas. Só pela porta
    * local com Host local: pela porta do celular, nem com login (403 `local_only`).
@@ -293,6 +303,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
   const codexHook: CodexHookAuth = { key: deps.codexHookKey, check: createProofChecker(deps.codexHookKey), inDocker: deps.inDocker };
 
   const isRemote = (req: IncomingMessage): boolean => !!deps.remote?.is(req);
+  const machineName = (req: IncomingMessage): string | undefined => deps.remote?.machine?.(req);
   /**
    * A trava "pelo próprio computador": na porta local, o Host precisa ser loopback (como antes); na porta remota, só o
    * que HABBLAUD_REMOTE_ALLOW liberar (`feature` ausente = nunca pela porta remota).
@@ -361,9 +372,24 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
     const method = req.method ?? 'GET';
     const isRead = method === 'GET' || method === 'HEAD';
 
-    if (isRemote(req) && isLocalOnlyPath(path)) {
+    if (isRemote(req) && isLocalOnlyPath(path) && !machineName(req)) {
       req.resume();
       sendJson(res, 403, { error: tr('rota só do próprio computador (hooks, plugins e o auxiliar do host)') });
+      return true;
+    }
+    if (path === '/api/mirror' || path.startsWith('/api/mirror/')) {
+      if (!deps.mirror) {
+        req.resume();
+        sendJson(res, 404, { error: tr('espelho de máquinas desligado (HABBLAUD_MIRROR_TOKENS)') });
+        return true;
+      }
+      const machine = machineName(req);
+      if (!machine) {
+        req.resume();
+        sendJson(res, 401, { error: tr('só máquinas com token (Authorization: Bearer nome:segredo)') });
+        return true;
+      }
+      deps.mirror(req, res, path, machine);
       return true;
     }
     if (path === '/api/world' || path.startsWith('/api/world/')) {
