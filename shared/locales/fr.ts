@@ -473,7 +473,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Expandir na tela toda": "Agrandir en plein écran",
 
   // client/src/ui/notify.ts
-  "Habblaud — precisa de você": "Habblaud — on a besoin de vous",
+  "RAFAGA — precisa de você": "RAFAGA — on a besoin de vous",
 
   // client/src/ui/overlays.ts
   "Conectando ao escritório…": "Connexion au bureau…",
@@ -2788,7 +2788,7 @@ export const FR: Readonly<Record<string, string>> = {
   "Primeira vez neste celular?": "Première fois sur ce téléphone ?",
   "Instale o certificado do Habblaud": "Installez le certificat Habblaud",
   "para tirar o aviso de segurança (confira a impressão digital que o npm run remote:setup mostrou).": "pour supprimer l'avertissement de sécurité (vérifiez l'empreinte affichée par npm run remote:setup).",
-  "Habblaud · entrar": "Habblaud · connexion",
+  "RAFAGA · entrar": "RAFAGA · connexion",
   "Acesso pelo celular. Entre com o usuário e a senha que você escolheu no npm run remote:setup.": "Accès depuis le téléphone. Connectez-vous avec le nom d'utilisateur et le mot de passe choisis dans npm run remote:setup.",
   "Usuário": "Nom d'utilisateur",
   "Senha": "Mot de passe",

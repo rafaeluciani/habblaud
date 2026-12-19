@@ -22,6 +22,7 @@ do meio (0.**3**.0).
   antigas pedem login de novo uma vez; trocar a senha de alguém derruba só as sessões dessa pessoa.
 - **Salas com nome de projeto.** `HABBLAUD_PROJECT_MAP="Ultrafit=ecom-*,ultrafit*;Resulta=resulta*"` nomeia a sala
   "Projeto · pasta" quando ninguém a renomeou.
+- **Marca RAFAGA.** O logotipo do topo, a placa da recepção, o título da aba, o nome do app instalado, as notificações e a tela de login mostram "RAFAGA" no lugar de "Habblaud".
 - **Sala de projeto pelo título.** `HABBLAUD_PROJECT_TITLES="Ultrafit=ultrafit,bodysculpt;Resulta=resulta"`: a
   conversa aberta numa pasta que nenhum projeto reconhece (a pasta de usuário, por exemplo) vai para a sala do projeto
   citado no título dela, se for um só, com os subagentes. A sala junta as conversas de todas as máquinas.
