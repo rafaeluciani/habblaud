@@ -48,6 +48,9 @@
     "remote:setup": "tsx scripts/remote-setup.ts",
     "escritorio:hash": "tsx scripts/escritorio-hash.ts",
     "mensageiro": "node mensageiro/index.mjs",
+    "mensageiro:install": "node mensageiro/instalar.mjs install",
+    "mensageiro:status": "node mensageiro/instalar.mjs status",
+    "mensageiro:uninstall": "node mensageiro/instalar.mjs uninstall",
     "remote:mdns": "tsx scripts/remote-mdns.ts",
     "release": "tsx scripts/release.ts"
   },
