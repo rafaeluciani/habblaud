@@ -171,18 +171,18 @@ export interface DigestRow {
 }
 
 /**
- * Linhas do resumo: por projeto (nome da sala), conversas principais que trabalharam hoje (sessões da sala com tempo
- * trabalhando) e as que estão esperando você agora. Salas com o mesmo nome somam. Ordem: mais esperando, depois mais
+ * Linhas do resumo: por projeto (nome da sala), conversas principais que trabalharam de fato hoje (`workedSessions`:
+ * só aberta não conta) e as que estão esperando você agora. Salas com o mesmo nome somam. Ordem: mais esperando, depois mais
  * trabalho.
  */
-export function digestRows(rooms: readonly Pick<RoomDayStats, 'name' | 'sessions' | 'ms'>[], snap: Pick<OfficeSnapshot, 'agents' | 'rooms'>): DigestRow[] {
+export function digestRows(rooms: readonly Pick<RoomDayStats, 'name' | 'workedSessions'>[], snap: Pick<OfficeSnapshot, 'agents' | 'rooms'>): DigestRow[] {
   const rows = new Map<string, DigestRow>();
   const row = (name: string): DigestRow => {
     let r = rows.get(name);
     if (!r) rows.set(name, (r = { name, worked: 0, waiting: 0 }));
     return r;
   };
-  for (const r of rooms) if (r.ms.working > 0 && r.sessions > 0) row(r.name).worked += r.sessions;
+  for (const r of rooms) if (r.workedSessions) row(r.name).worked += r.workedSessions;
   for (const a of snap.agents) {
     if (a.kind !== 'main' || isDemo(a.id) || a.status !== 'waiting') continue;
     const name = snap.rooms.find((r) => r.id === a.roomId)?.name;

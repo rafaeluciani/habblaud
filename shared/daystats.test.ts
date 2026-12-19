@@ -363,6 +363,28 @@ describe('arquivo do dia', () => {
     expect(back[0].waits[0].open).toBe(true);
   });
 
+  it('conversa só aberta não conta como trabalhada (workedSessions), nem depois da ida e volta pelo arquivo', () => {
+    const { book, tracker } = setup();
+    const v = () =>
+      view(
+        agent({ id: 'a' }),
+        agent({ id: 'b', status: 'idle', statusSince: T0 - H }),
+        agent({ id: 'c', status: 'idle', statusSince: T0 - H }),
+        agent({ id: 'd', status: 'shell', statusSince: T0 }),
+        agent({ id: 'e', status: 'idle', statusSince: T0 - H, roomId: '/p/api' }),
+      );
+    tracker.observe(v(), T0);
+    tracker.observe(v(), T0 + MIN);
+    const loja = (d: ReturnType<typeof queryDay>) => d.rooms.find((r) => r.name === 'loja')!;
+    const api = (d: ReturnType<typeof queryDay>) => d.rooms.find((r) => r.name === 'api')!;
+    const before = queryDay(book.list(), DAY, 'UTC', T0 + H);
+    expect(loja(before).sessions).toBe(4);
+    expect(loja(before).workedSessions).toBe(2); // a (trabalhando) e d (terminal); b e c só abertas
+    expect(api(before).workedSessions).toBe(0);
+    const back = book.list().map((d) => parseDayFile(JSON.parse(JSON.stringify(d.toFile())), d.key)!);
+    expect(loja(queryDay(back, DAY, 'UTC', T0 + H)).workedSessions).toBe(2);
+  });
+
   it('arquivo estranho: versão desconhecida é recusada e lixo é saneado', () => {
     expect(parseDayFile(null, DAY)).toBeNull();
     expect(parseDayFile({ version: 2, hours: [] }, DAY)).toBeNull();

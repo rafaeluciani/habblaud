@@ -70,6 +70,8 @@ export interface RoomDayStats extends StatsTotals {
   /** = RoomInfo.id (cwd do projeto). */
   id: string;
   name: string;
+  /** Sessões (agentes principais) que trabalharam de fato no dia ('working' ou 'shell'); `sessions` conta também as só abertas. */
+  workedSessions?: number;
 }
 
 export interface AccountDayStats extends StatsTotals {
@@ -364,6 +366,8 @@ export interface HourBucket {
   accounts: Map<string, StatsPart>;
   /** Quem esteve presente nesta hora: 'm:<sessionId>' (sessão) ou 's:<id>' (subagente) -> [sala, conta]. */
   agents: Map<string, [string, string]>;
+  /** Quem trabalhou de fato nesta hora (teve tempo em 'working' ou 'shell'): as mesmas chaves de `agents`. */
+  worked: Set<string>;
 }
 
 export interface AccountMeta {
@@ -386,7 +390,7 @@ export interface WaitRecord {
 }
 
 function newBucket(t: number): HourBucket {
-  return { t, ms: zeroMs(), waitWallMs: 0, counts: zeroCounts(), rooms: new Map(), accounts: new Map(), agents: new Map() };
+  return { t, ms: zeroMs(), waitWallMs: 0, counts: zeroCounts(), rooms: new Map(), accounts: new Map(), agents: new Map(), worked: new Set() };
 }
 
 function partOf(map: Map<string, StatsPart>, key: string): StatsPart {
@@ -439,6 +443,7 @@ export class DayData {
           rooms: parts(b.rooms),
           accounts: parts(b.accounts),
           agents: [...b.agents].map(([k, [r, a]]) => [k, r, a]),
+          ...(b.worked.size ? { worked: [...b.worked] } : {}),
         })),
       rooms: [...this.rooms],
       accounts: [...this.accounts].map(([id, m]) => [id, { ...m }]),
@@ -460,6 +465,8 @@ export interface StatsDayFile {
     rooms: Array<[string, StatsPart]>;
     accounts: Array<[string, StatsPart]>;
     agents: Array<[string, string, string]>;
+    /** Chaves de `agents` que trabalharam nesta hora (ausente em arquivos antigos = ninguém marcado). */
+    worked?: string[];
   }>;
   rooms: Array<[string, string]>;
   accounts: Array<[string, AccountMeta]>;
@@ -530,6 +537,12 @@ export function parseDayFile(raw: unknown, key: string): DayData | null {
         if (!Array.isArray(a)) continue;
         const k = text(a[0]);
         if (k) b.agents.set(k, [text(a[1]) ?? '', text(a[2]) ?? '']);
+      }
+    }
+    if (Array.isArray(ho.worked)) {
+      for (const k of ho.worked.slice(0, LIMITS.agents)) {
+        const key = text(k);
+        if (key && b.agents.has(key)) b.worked.add(key);
       }
     }
     d.hours.set(b.t, b);
@@ -664,6 +677,7 @@ export class StatsBook {
     partOf(b.rooms, ref.room).ms[status] += ms;
     partOf(b.accounts, ref.account).ms[status] += ms;
     if (!b.agents.has(ref.key)) b.agents.set(ref.key, [ref.room, ref.account]);
+    if (status === 'working' || status === 'shell') b.worked.add(ref.key);
     this.note(day, ref);
     this.touch(day, at);
   }
@@ -753,10 +767,12 @@ export class StatsBook {
 
 interface Agg extends StatsTotals {
   agents: Set<string>;
+  /** Chaves (de `agents`) que trabalharam de fato no dia. */
+  worked: Set<string>;
 }
 
 function newAgg(): Agg {
-  return { ms: zeroMs(), counts: zeroCounts(), sessions: 0, subagents: 0, waits: 0, longestWaitMs: 0, agents: new Set() };
+  return { ms: zeroMs(), counts: zeroCounts(), sessions: 0, subagents: 0, waits: 0, longestWaitMs: 0, agents: new Set(), worked: new Set() };
 }
 
 function finishAgg(a: Agg): StatsTotals {
@@ -817,7 +833,9 @@ export function queryDay(datas: readonly DayData[], dayKey: string, tz: string, 
     }
     for (const [k, [room, acc]] of b.agents) {
       total.agents.add(k);
-      aggOf(rooms, room).agents.add(k);
+      const r = aggOf(rooms, room);
+      r.agents.add(k);
+      if (b.worked.has(k)) r.worked.add(k);
       aggOf(accounts, acc).agents.add(k);
     }
     for (const d of sorted) if (d.hours.get(b.t) === b && d.updatedAt > updatedAt) updatedAt = d.updatedAt;
@@ -852,7 +870,7 @@ export function queryDay(datas: readonly DayData[], dayKey: string, tz: string, 
 
   const roomName = (id: string) => roomNames.get(id) ?? basename(id);
   const roomList: RoomDayStats[] = [...rooms]
-    .map(([id, a]) => ({ id, name: roomName(id), ...finishAgg(a) }))
+    .map(([id, a]) => ({ id, name: roomName(id), ...finishAgg(a), workedSessions: [...a.worked].filter((k) => k.startsWith('m:')).length }))
     .sort((a, b) => b.ms.waiting - a.ms.waiting || totalMs(b.ms) - totalMs(a.ms) || a.name.localeCompare(b.name));
   const accountList: AccountDayStats[] = [...accounts]
     .map(([id, a]) => {

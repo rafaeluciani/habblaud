@@ -138,7 +138,7 @@ describe('wirePush: snapshots', () => {
 });
 
 describe('wirePush: resumo do dia', () => {
-  const rooms = [{ name: 'Resulta', sessions: 2, ms: { working: 1000, waiting: 0, idle: 0, shell: 0 } }] as unknown as RoomDayStats[];
+  const rooms = [{ name: 'Resulta', sessions: 5, workedSessions: 2, ms: { working: 1000, waiting: 0, idle: 0, shell: 0 } }] as unknown as RoomDayStats[];
   // 19/12/2026 18:05 em São Paulo (UTC-3).
   const SIX_PM = Date.UTC(2026, 11, 19, 21, 5);
 

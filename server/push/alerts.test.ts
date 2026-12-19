@@ -153,16 +153,13 @@ describe('LongWorkAlerts', () => {
   });
 });
 
-const room = (name: string, sessions: number, working: number): Pick<RoomDayStats, 'name' | 'sessions' | 'ms'> => ({
-  name,
-  sessions,
-  ms: { waiting: 0, working, idle: 0, shell: 0 } as RoomDayStats['ms'],
-});
+const room = (name: string, workedSessions: number | undefined): Pick<RoomDayStats, 'name' | 'workedSessions'> => ({ name, workedSessions });
 
 describe('resumo do dia', () => {
   it('por projeto: conversas que trabalharam hoje e quantas esperam você agora', () => {
+    // "Parado": conversas só abertas (sessions > 0, workedSessions 0) não entram; dado antigo sem o campo também não.
     const rows = digestRows(
-      [room('Resulta', 3, 60_000), room('Waters Edge', 2, 1), room('Parado', 4, 0)],
+      [room('Resulta', 3), room('Waters Edge', 2), room('Parado', 0), room('Antigo', undefined)],
       snap(agent('waiting', T0), agent('working', T0, { id: 'rafael:2' }), agent('waiting', T0, { id: 'demo:3' })),
     );
     expect(rows).toEqual([
