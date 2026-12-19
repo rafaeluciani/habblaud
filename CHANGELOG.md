@@ -12,6 +12,11 @@ do meio (0.**3**.0).
 
 ### Adicionado
 
+- **Celular abre na lista**: no celular o painel abre direto na lista de agentes (selos e faixa "Precisa de você"); o
+  botão "Ver o escritório" fecha a lista e mostra o escritório em pixel. Um aviso discreto ensina a abrir o RAFAGA como
+  app na tela inicial e some para sempre ao ser fechado.
+- **App na tela inicial pelo acesso remoto**: a tela de login também tem a cor, o ícone e as marcações do iPhone, então
+  dá para adicionar o RAFAGA à tela inicial antes mesmo de entrar.
 - **Vida social recolhida**: na ficha do agente, a seção de brincadeira (moedinhas, gostos, amizades) foi para o fim e fica fechada até um clique.
 - **Salas dos projetos sempre à vista**: cada projeto de `HABBLAUD_PROJECT_TITLES` tem sua sala no escritório mesmo sem nenhuma conversa aberta nele.
 - **Painel redesenhado (RAFAGA).** Cada cartão traz um selo em palavras (Trabalhando, Precisa de você, Terminou,

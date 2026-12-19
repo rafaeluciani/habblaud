@@ -32,6 +32,7 @@ import { activeDismissals, expandDismissed } from './dismiss';
 import { loadPrefs, safeLocalStorage, savePrefs, worldOptionsFrom, type UiPrefs } from './prefs';
 import { SettingsPopover } from './settings';
 import { Sidebar } from './sidebar';
+import { hasDeepLink, initialPanels } from './mobile';
 import { SoundControl } from './sound';
 import { TERMINAL_UNAVAILABLE_HINT, TerminalPanel } from './terminal';
 import { PtyPanel } from './pty';
@@ -71,10 +72,13 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   let skew = 0;
   const narrowMq = typeof matchMedia === 'function' ? matchMedia(NARROW_QUERY) : null;
   const phoneMq = typeof matchMedia === 'function' ? matchMedia(PHONE_QUERY) : null;
-  const panels: Record<PanelName, boolean> = {
-    sidebar: narrowMq?.matches ? false : prefs.sidebarOpen,
-    feed: narrowMq?.matches ? false : prefs.feedOpen,
-  };
+  // Celular: a lista de agentes abre direto (ui/mobile.ts); o escritório fica a um toque.
+  const panels: Record<PanelName, boolean> = initialPanels({
+    narrow: !!narrowMq?.matches,
+    sidebarPref: prefs.sidebarOpen,
+    feedPref: prefs.feedOpen,
+    deepLink: typeof location !== 'undefined' && hasDeepLink(location.search),
+  });
 
   /** Agentes dispensados agora (já com os subagentes deles); refeito a cada quadro em syncDismissed. */
   let dismissed: ReadonlySet<string> = new Set();

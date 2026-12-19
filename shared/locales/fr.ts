@@ -649,7 +649,6 @@ export const FR: Readonly<Record<string, string>> = {
   "Ocultar a {0} na lista, no feed e nos avisos (o escritório continua mostrando todos)": "Masquer {0} dans la liste, le fil et les alertes (le bureau continue de tout afficher)",
   "Salas": "Salles",
   "Limpar filtros": "Effacer les filtres",
-  "Fechar painel lateral": "Fermer le panneau latéral",
   "Salas e agentes": "Salles et agents",
   "Nenhum agente encontrado para “{0}”.": "Aucun agent trouvé pour « {0} ».",
   "Nenhum agente nas contas selecionadas.": "Aucun agent dans les comptes sélectionnés.",
@@ -4029,4 +4028,9 @@ export const FR: Readonly<Record<string, string>> = {
   "Terminaram": "Terminées",
   "sem leitura de uso ainda": "pas encore de relevé d'utilisation",
   "Última novidade: {0}": "Dernière nouveauté : {0}",
+  "Abra o RAFAGA como app: toque em Compartilhar e depois em “Adicionar à Tela de Início”.": "Ouvrez RAFAGA comme une app : touchez Partager, puis « Sur l’écran d’accueil ».",
+  "Abra o RAFAGA como app: no menu do navegador, toque em “Instalar app” ou “Adicionar à tela inicial”.": "Ouvrez RAFAGA comme une app : dans le menu du navigateur, touchez « Installer l’app » ou « Ajouter à l’écran d’accueil ».",
+  "Fechar este aviso (não aparece mais)": "Fermer cet avis (il ne reviendra pas)",
+  "Ver o escritório": "Voir le bureau",
+  "Fechar a lista e ver o escritório": "Fermer la liste et voir le bureau",
 };

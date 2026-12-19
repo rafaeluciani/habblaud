@@ -12282,3 +12282,45 @@ html.is-replay #world {
 .ui-social__hint { font-size: 0.78em; opacity: 0.7; margin-left: 6px; font-weight: 400; }
 .ui-social > summary.ui-social__toggle { display: flex; align-items: center; justify-content: flex-start; gap: 0; }
 .ui-social > summary.ui-social__toggle > .ui-sec__extra { margin-left: auto; }
+
+/* Celular como controle remoto: a lista abre direto e ocupa a largura; "Ver o escritório" fecha a lista. */
+.ui-side__close.ui-btn {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .ui-root {
+    --side-w: calc(100vw - var(--gap) * 2);
+  }
+}
+
+/* Aviso "abra como app" (celular no navegador, até ser fechado). */
+.ui-install {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 6px 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-accent-soft);
+  color: var(--ui-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.ui-install[hidden] {
+  display: none;
+}
+
+.ui-install__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-install__x {
+  flex: none;
+}

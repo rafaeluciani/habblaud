@@ -37,6 +37,11 @@ describe('preferências', () => {
     expect(p.hiddenAccounts).toEqual(['.claude']);
     expect(p.dismissedAgents).toEqual([]);
   });
+  it('aviso de abrir como app: aparece por padrão e, fechado, continua fechado', () => {
+    expect(DEFAULT_PREFS.installHintDismissed).toBe(false);
+    expect(sanitizePrefs({ installHintDismissed: true }).installHintDismissed).toBe(true);
+    expect(sanitizePrefs({ installHintDismissed: 'sim' }).installHintDismissed).toBe(false);
+  });
   it('contexto usado: ligado por padrão, desligável', () => {
     expect(DEFAULT_PREFS.contextUsage).toBe(true);
     expect(sanitizePrefs({}).contextUsage).toBe(true);

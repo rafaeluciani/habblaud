@@ -39,6 +39,8 @@ export interface UiPrefs {
   dismissedAgents: Dismissal[];
   /** Habblaud World: aviso quando o primeiro visitante entra no seu prédio (a cada conexão). Ligado por padrão. */
   worldVisitNotify: boolean;
+  /** Aviso "abra como app" (adicionar à tela inicial) fechado no celular: não volta mais. */
+  installHintDismissed: boolean;
 }
 
 export const DEFAULT_PREFS: UiPrefs = {
@@ -61,6 +63,7 @@ export const DEFAULT_PREFS: UiPrefs = {
   hiddenAccounts: [],
   dismissedAgents: [],
   worldVisitNotify: true,
+  installHintDismissed: false,
 };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -94,6 +97,7 @@ export function sanitizePrefs(raw: unknown): UiPrefs {
     hiddenAccounts: Array.isArray(o.hiddenAccounts) ? o.hiddenAccounts.filter((x): x is string => typeof x === 'string').slice(0, 20) : [],
     dismissedAgents: dismissals(o.dismissedAgents),
     worldVisitNotify: bool(o.worldVisitNotify, d.worldVisitNotify),
+    installHintDismissed: bool(o.installHintDismissed, d.installHintDismissed),
   };
 }
 

@@ -11,6 +11,7 @@ import { h, iconButton, KeyedList, setAttr, setHidden, setStyleVar, setText, set
 import { plural, shortPath } from './format';
 import { ICONS } from './icons';
 import { groupRooms, needsYouAgents, roomPathHint, subLevels, type AgentNode, type RoomGroup } from './model';
+import { installHintText, isIos, showInstallHint } from './mobile';
 import { focusPermission } from './permission';
 import { officeIsEmpty } from './overlays';
 import { createAgentRow, updateAgentRow } from './rows';
@@ -71,6 +72,10 @@ export class Sidebar implements UiComponent {
   private needs: HTMLElement;
   private needsCount: HTMLElement;
   private needsList: KeyedList<AgentInfo>;
+  /** Aviso "abra como app" no celular (ui/mobile.ts). */
+  private install: HTMLElement;
+  /** A página já está aberta como app (tela inicial). */
+  private standalone: boolean;
   /** Agente destacado no mapa pelo mouse em cima do cartão. */
   private hovered: string | null = null;
 
@@ -134,7 +139,16 @@ export class Sidebar implements UiComponent {
       create: (a) => h('li', { class: 'ui-needs__item' }, createAgentRow(a, (id) => this.pickNeeds(id), 'sm')),
       update: (li, a) => this.updateRow(li.firstElementChild as HTMLElement, a),
     });
-    this.scroller.append(this.needs);
+    // Aviso "abra como app" (celular no navegador, até ser fechado).
+    const nav = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { standalone?: boolean });
+    this.standalone = !!nav?.standalone || (typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches));
+    this.install = h(
+      'p',
+      { class: 'ui-install', hidden: true, role: 'note' },
+      h('span', { class: 'ui-install__text', text: installHintText(isIos(nav?.userAgent ?? '', nav?.maxTouchPoints ?? 0)) }),
+      iconButton(ICONS.close, tr('Fechar este aviso (não aparece mais)'), () => ctx.updatePrefs({ installHintDismissed: true }), 'ui-icon-btn--sm ui-install__x'),
+    );
+    this.scroller.append(this.install, this.needs);
     // Mouse num cartão: o personagem fica destacado no mapa (como se o mouse estivesse em cima dele).
     this.scroller.addEventListener('pointerover', (e) => {
       if (e.pointerType !== 'mouse') return;
@@ -176,7 +190,14 @@ export class Sidebar implements UiComponent {
     );
     this.scroller.append(this.dismissedLine);
 
-    const close = iconButton(ICONS.close, tr('Fechar painel lateral'), () => ctx.togglePanel('sidebar', false), 'ui-side__close');
+    // Celular: a lista abre por cima do escritório (ui/mobile.ts); este botão fecha a lista e mostra o escritório.
+    const close = h('button', {
+      class: 'ui-btn ui-side__close',
+      type: 'button',
+      text: tr('Ver o escritório'),
+      title: tr('Fechar a lista e ver o escritório'),
+      on: { click: () => ctx.togglePanel('sidebar', false) },
+    });
     this.el = h(
       'aside',
       { class: 'ui-panel ui-sidebar', attrs: { 'aria-label': tr('Salas e agentes'), id: 'ui-sidebar' } },
@@ -202,6 +223,7 @@ export class Sidebar implements UiComponent {
     this.shownRooms = groups.map((g) => g.room.id);
     this.rooms.sync(groups);
 
+    setHidden(this.install, !showInstallHint({ narrow: this.ctx.isNarrow(), standalone: this.standalone, dismissed: this.ctx.prefs.installHintDismissed }));
     this.renderNeeds(hidden);
     this.renderDismissed();
     const filtering = this.query.trim().length > 0 || hidden.size > 0;
