@@ -13,6 +13,7 @@ do meio (0.**3**.0).
 ### Adicionado
 
 - **Vida social recolhida**: na ficha do agente, a seção de brincadeira (moedinhas, gostos, amizades) foi para o fim e fica fechada até um clique.
+- **Salas dos projetos sempre à vista**: cada projeto de `HABBLAUD_PROJECT_TITLES` tem sua sala no escritório mesmo sem nenhuma conversa aberta nele.
 - **Painel redesenhado (RAFAGA).** Cada cartão traz um selo em palavras (Trabalhando, Precisa de você, Terminou,
   Offline) e o tempo desde a última novidade; uma faixa "Precisa de você" no topo da lista leva direto a quem espera
   resposta; a barra do topo mostra três números (Trabalhando / Precisam de você / Terminaram) e o uso do plano em caixas

@@ -25,7 +25,7 @@ import { NameStore } from './model/names';
 import { OFFICE_POOL } from '../shared/names';
 import { Office } from './model/office';
 import { RoomAliases } from './model/room-aliases';
-import { projectRoomName, titleRoom } from './model/project-map';
+import { PROJECT_ROOM_PREFIX, projectRoomName, titleRoom } from './model/project-map';
 import { createMirrorRoutes, isMachinePath } from './mirror/http';
 import { MirrorStore } from './mirror/store';
 import { MachineAuth } from './mirror/tokens';
@@ -148,6 +148,7 @@ const office = new Office({
   names,
   roomAlias: (path) => roomAliases.get(path) ?? projectRoomName(config.projectMap, path),
   titleRoom: (cwdRoom, title) => titleRoom(config.projectMap, config.projectTitles, cwdRoom, title),
+  fixedRooms: config.projectTitles.map((r) => `${PROJECT_ROOM_PREFIX}${r.name}`),
   ...(config.subNames === 'office' ? { subNamePool: OFFICE_POOL } : {}),
   roomTitles: config.roomTitles,
   version: config.version,

@@ -70,6 +70,8 @@ export interface OfficeDeps {
    * da pasta e o título; undefined = fica na sala da pasta.
    */
   titleRoom?: (cwdRoom: string, title: string | undefined) => string | undefined;
+  /** Salas que ficam no escritório mesmo vazias (uma por projeto de HABBLAUD_PROJECT_TITLES: "projeto:Nome"). */
+  fixedRooms?: readonly string[];
   version: string;
   /** Build do cliente servido (ver OfficeSnapshot.meta.build); ausente no modo dev e nos testes. */
   build?: () => string | undefined;
@@ -252,6 +254,9 @@ export class Office {
 
   constructor(private readonly deps: OfficeDeps) {
     this.now = deps.now ?? Date.now;
+    const at = this.now();
+    for (const id of deps.fixedRooms ?? []) this.rooms.set(id, { path: id, createdAt: at });
+    if (deps.fixedRooms?.length) this.recomputeRoomNames();
   }
 
   /** Avisado (síncrono) sempre que algo muda; o hub decide quando fazer commit(). */
@@ -1178,6 +1183,7 @@ export class Office {
   /** Tira as salas sem ninguém (nem em período de graça). */
   private dropEmptyRooms(): void {
     const occupied = new Set([...this.agents.values()].map((r) => r.info.roomId));
+    for (const id of this.deps.fixedRooms ?? []) occupied.add(id);
     for (const id of [...this.rooms.keys()]) if (!occupied.has(id)) this.rooms.delete(id);
     this.recomputeRoomNames();
   }

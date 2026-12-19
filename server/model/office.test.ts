@@ -239,3 +239,26 @@ describe('nomes de The Office para subagentes (HABBLAUD_SUB_NAMES=office)', () =
     expect(inOffice(office.get('s1:c')!.name)).toBe(true);
   });
 });
+
+describe('salas fixas dos projetos (fixedRooms)', () => {
+  it('aparecem mesmo sem ninguém e não somem quando a sala esvazia', () => {
+    const office = new Office({
+      names: new NameStore(null),
+      version: 't',
+      startedAt: 1_000_000,
+      accounts: () => [],
+      sources: () => [],
+      accountName: () => undefined,
+      now: () => 1_000_000,
+      fixedRooms: ['projeto:Resulta', 'projeto:Ultrafit'],
+    });
+    const rooms = () => office.commit().snapshot.rooms.map((r) => `${r.id}=${r.name}`).sort();
+    expect(rooms()).toEqual(['projeto:Resulta=Resulta', 'projeto:Ultrafit=Ultrafit']);
+    const add = (n: number, cwd: string) =>
+      office.addMain({ id: `acc:${n}`, account: 'acc', sessionId: `s${n}`, cwd, role: 'x', startedAt: 1_000_000, status: 'working' });
+    add(1, '/p/b');
+    add(2, '/p/a');
+    office.joinLauncher('acc:2', 's1');
+    expect(rooms()).toEqual(['/p/b=b', 'projeto:Resulta=Resulta', 'projeto:Ultrafit=Ultrafit']);
+  });
+});
