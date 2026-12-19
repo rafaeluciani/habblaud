@@ -47,6 +47,31 @@ export function composerTip(provider: Provider = 'claude'): string {
     : tr('Entra na sessão como se você tivesse digitado. Enter manda; Shift+Enter quebra a linha.');
 }
 
+/** Um botão rápido da caixa: o rótulo curto e o texto que um toque manda à sessão. */
+export interface QuickMessage {
+  label: string;
+  text: string;
+}
+
+/**
+ * Botões rápidos (pensados para o celular): um toque manda o texto, sem mexer no rascunho da caixa. A mensagem entra
+ * como as outras: com o agente ocupado, fica na fila e só entra quando ele terminar o que está fazendo. Por isso não há
+ * "para aí": pelo painel não existe jeito de interromper um agente no meio do turno (só recusando um pedido de
+ * permissão, no cartão do pedido).
+ */
+export function quickMessages(): QuickMessage[] {
+  return [
+    { label: tr('Pode seguir'), text: tr('Pode seguir') },
+    { label: tr('Resumo em 3 linhas'), text: tr('Me resume em 3 linhas o que você fez até agora') },
+    { label: tr('Próximo passo?'), text: tr('Qual o próximo passo?') },
+  ];
+}
+
+/** Os botões rápidos valem com a caixa pronta e nenhum envio deste agente a caminho (evita mandar duas vezes). */
+export function quickEnabled(mode: ComposerMode['kind'], phase: SendPhase | undefined): boolean {
+  return mode === 'ready' && phase !== 'sending';
+}
+
 /** Dica dos anexos (gravados no computador da sessão; a mensagem leva os caminhos). */
 export const ATTACH_TIP = tr('Cole ou arraste imagens e arquivos para anexar.');
 

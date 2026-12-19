@@ -39,6 +39,8 @@ import {
   OFFLINE_ERROR,
   POLL_LIMIT_MS,
   pollDelay,
+  quickEnabled,
+  quickMessages,
   sendStatusText,
   splitPath,
   timeoutError,
@@ -112,6 +114,8 @@ export class MessageComposer {
   /** Anexos de cada agente, esperando o envio (como o rascunho), e a lista deles na tela. */
   private attachments = new Map<string, PendingFile[]>();
   private fileList: HTMLElement;
+  /** Botões rápidos ("Pode seguir"...): um toque manda o texto sem mexer no rascunho. */
+  private quick: HTMLElement;
 
   constructor(
     private ctx: UiContext,
@@ -184,7 +188,20 @@ export class MessageComposer {
     this.tip = term ? null : h('p', { class: 'ui-msg__tip', text: composerTip() });
     // O menu abre para cima, ancorado na linha da caixa.
     const anchor = h('div', { class: 'ui-msg__anchor' }, this.menu, this.row);
-    this.el = h('div', { class: `ui-msg ui-msg--${variant}` }, this.hint, this.fileList, anchor, this.dictStatus, this.status, this.tip);
+    this.quick = h(
+      'div',
+      { class: 'ui-msg__quick', role: 'group', hidden: true, attrs: { 'aria-label': tr('Respostas rápidas') } },
+      ...quickMessages().map((q) =>
+        h('button', {
+          class: 'ui-btn ui-msg__chip',
+          type: 'button',
+          text: q.label,
+          title: tr('Manda “{0}” (se o agente estiver ocupado, entra quando ele terminar)', [q.text]),
+          on: { click: () => void this.send(q.text) },
+        }),
+      ),
+    );
+    this.el = h('div', { class: `ui-msg ui-msg--${variant}` }, this.hint, this.quick, this.fileList, anchor, this.dictStatus, this.status, this.tip);
     // Arrastar para a caixa: só arquivos (um texto arrastado segue o caminho normal do navegador).
     const dragging = (e: DragEvent) => this.mode.kind === 'ready' && !!e.dataTransfer?.types.includes('Files');
     this.el.addEventListener('dragover', (e) => {
@@ -258,6 +275,7 @@ export class MessageComposer {
     setText(this.hint, mode.kind === 'hint' ? mode.text : '');
     this.syncButton();
     this.syncMenu();
+    setHidden(this.quick, !ready);
 
     const state = this.states.get(key);
     const text = sendStatusText(state, Date.now(), this.providers.get(key) ?? this.provider);
@@ -484,7 +502,10 @@ export class MessageComposer {
 
   private syncButton(): void {
     const files = this.attachments.get(this.agentId)?.length ?? 0;
-    this.sendBtn.disabled = this.mode.kind !== 'ready' || !canSend(this.box.value, files) || this.states.get(this.agentId)?.phase === 'sending';
+    const phase = this.states.get(this.agentId)?.phase;
+    this.sendBtn.disabled = this.mode.kind !== 'ready' || !canSend(this.box.value, files) || phase === 'sending';
+    const quick = quickEnabled(this.mode.kind, phase);
+    for (const b of this.quick.children) (b as HTMLButtonElement).disabled = !quick;
   }
 
   /** Arquivos colados ou arrastados viram anexos do agente da caixa (os que cabem; o motivo dos outros aparece embaixo). */
@@ -531,10 +552,11 @@ export class MessageComposer {
     this.ctx.invalidate();
   }
 
-  private async send(): Promise<void> {
+  /** Manda o que está na caixa (com os anexos) ou, com `quick`, só esse texto pronto: caixa e anexos ficam como estão. */
+  private async send(quick?: string): Promise<void> {
     const agentId = this.agentId;
-    const raw = this.box.value;
-    const files = [...(this.attachments.get(agentId) ?? [])];
+    const raw = quick ?? this.box.value;
+    const files = quick === undefined ? [...(this.attachments.get(agentId) ?? [])] : [];
     if (this.mode.kind !== 'ready' || !canSend(raw, files.length) || this.states.get(agentId)?.phase === 'sending') return;
     this.providers.set(agentId, this.provider);
     this.setState(agentId, { phase: 'sending', at: Date.now() });
@@ -562,8 +584,8 @@ export class MessageComposer {
     }
     // Na fila: os anexos mandados saem da caixa (os colados enquanto o envio ia ficam para a próxima).
     for (const f of files) this.removeFile(agentId, f);
-    // E a caixa esvazia (a não ser que você tenha continuado a escrever enquanto o envio ia).
-    if ((this.drafts.get(agentId) ?? '') === raw) {
+    // E a caixa esvazia (a não ser que você tenha continuado a escrever enquanto o envio ia; botão rápido não mexe nela).
+    if (quick === undefined && (this.drafts.get(agentId) ?? '') === raw) {
       this.drafts.delete(agentId);
       if (this.agentId === agentId && this.box.value === raw) {
         this.box.value = '';

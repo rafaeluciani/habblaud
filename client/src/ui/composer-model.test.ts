@@ -25,6 +25,8 @@ import {
   messageText,
   PLUGIN_HINT,
   pollDelay,
+  quickEnabled,
+  quickMessages,
   sendStatusText,
   timeoutError,
   TIMEOUT_ERROR,
@@ -281,5 +283,30 @@ describe('anexos colados ou arrastados', () => {
     expect(fileBadge('pacote.tar.gzip2')).toBe('GZIP');
     expect(fileBadge('Makefile')).toBe('ARQ');
     expect(fileBadge('.gitignore')).toBe('ARQ');
+  });
+});
+
+describe('botões rápidos', () => {
+  it('três textos prontos, rótulos curtos e distintos, todos dentro do limite da mensagem', () => {
+    const list = quickMessages();
+    expect(list.map((q) => q.text)).toEqual(['Pode seguir', 'Me resume em 3 linhas o que você fez até agora', 'Qual o próximo passo?']);
+    expect(new Set(list.map((q) => q.label)).size).toBe(list.length);
+    for (const q of list) {
+      expect(canSend(q.text)).toBe(true);
+      expect(q.label.length).toBeLessThanOrEqual(20);
+    }
+  });
+
+  it('não há botão de parar: o painel não interrompe agentes (a mensagem só entra na fila)', () => {
+    expect(quickMessages().some((q) => /\b(para|pare|parar|stop)\b/i.test(q.text))).toBe(false);
+  });
+
+  it('valem só com a caixa pronta e sem outro envio a caminho', () => {
+    expect(quickEnabled('ready', undefined)).toBe(true);
+    expect(quickEnabled('ready', 'delivered')).toBe(true);
+    expect(quickEnabled('ready', 'queued')).toBe(true);
+    expect(quickEnabled('ready', 'sending')).toBe(false);
+    expect(quickEnabled('hint', undefined)).toBe(false);
+    expect(quickEnabled('off', undefined)).toBe(false);
   });
 });

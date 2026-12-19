@@ -12,6 +12,9 @@ do meio (0.**3**.0).
 
 ### Adicionado
 
+- **Botões rápidos na caixa de mensagem**: "Pode seguir", "Resumo em 3 linhas" e "Próximo passo?" mandam o texto
+  num toque, sem apagar o que você estava escrevendo. Como qualquer mensagem, se o agente estiver ocupado ela entra na
+  fila e só chega quando ele terminar (não existe botão de "parar": pelo painel não dá para interromper um agente).
 - **Celular abre na lista**: no celular o painel abre direto na lista de agentes (selos e faixa "Precisa de você"); o
   botão "Ver o escritório" fecha a lista e mostra o escritório em pixel. Um aviso discreto ensina a abrir o RAFAGA como
   app na tela inicial e some para sempre ao ser fechado.

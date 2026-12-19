@@ -12324,3 +12324,33 @@ html.is-replay #world {
 .ui-install__x {
   flex: none;
 }
+
+/* Botões rápidos da caixa de mensagem: um toque manda (no celular, quebram em linhas sem cortar). */
+.ui-msg__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.ui-msg__quick[hidden] {
+  display: none;
+}
+
+.ui-msg__chip.ui-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.ui-msg--terminal .ui-msg__quick {
+  margin: 0 0 6px;
+}
+
+@media (max-width: 600px) {
+  .ui-msg__chip.ui-btn {
+    height: 34px;
+  }
+}

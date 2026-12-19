@@ -4016,4 +4016,11 @@ export const EN: Readonly<Record<string, string>> = {
   "Fechar este aviso (não aparece mais)": "Close this tip (it won't show again)",
   "Ver o escritório": "See the office",
   "Fechar a lista e ver o escritório": "Close the list and see the office",
+  "Manda “{0}” (se o agente estiver ocupado, entra quando ele terminar)": "Sends “{0}” (if the agent is busy, it goes in when it finishes)",
+  "Me resume em 3 linhas o que você fez até agora": "Summarize in 3 lines what you've done so far",
+  "Pode seguir": "Go ahead",
+  "Próximo passo?": "Next step?",
+  "Qual o próximo passo?": "What's the next step?",
+  "Respostas rápidas": "Quick replies",
+  "Resumo em 3 linhas": "3-line summary",
 };

@@ -4033,4 +4033,11 @@ export const FR: Readonly<Record<string, string>> = {
   "Fechar este aviso (não aparece mais)": "Fermer cet avis (il ne reviendra pas)",
   "Ver o escritório": "Voir le bureau",
   "Fechar a lista e ver o escritório": "Fermer la liste et voir le bureau",
+  "Manda “{0}” (se o agente estiver ocupado, entra quando ele terminar)": "Envoie « {0} » (si l’agent est occupé, il le reçoit quand il a fini)",
+  "Me resume em 3 linhas o que você fez até agora": "Résume-moi en 3 lignes ce que tu as fait jusqu’ici",
+  "Pode seguir": "Tu peux continuer",
+  "Próximo passo?": "Prochaine étape ?",
+  "Qual o próximo passo?": "Quelle est la prochaine étape ?",
+  "Respostas rápidas": "Réponses rapides",
+  "Resumo em 3 linhas": "Résumé en 3 lignes",
 };
