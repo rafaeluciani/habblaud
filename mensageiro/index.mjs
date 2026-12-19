@@ -1,0 +1,401 @@
+#!/usr/bin/env node
+// mensageiro/index.mjs
+// O Mensageiro: fica aberto no Mac e manda para o servidor do escritório os arquivos que o Habblaud lê
+// (~/.claude/projects/**/*.jsonl, ~/.claude/sessions/*.json, ~/.habblaud/usage/**). Só acrescenta o que mudou.
+// Uso: node mensageiro/index.mjs   (config em ~/.habblaud/mensageiro.json; ver mensageiro/README.md)
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, watch, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { CHUNK, appendBody, chunks, nextBackoff, planUpload, relPathOf, validateConfig, wantedInitially, wholeFile } from './lib.mjs';
+
+/** Reconciliação completa a cada 30 s (também mantém o "visto por último" do servidor fresco; nunca passar de 10 min). */
+export const HEARTBEAT_MS = 30_000;
+export const DEBOUNCE_MS = 300;
+/** Maior arquivo "inteiro" (sessão, uso) que dá para mandar de uma vez: o servidor aceita até 4 MiB por envio. */
+export const MAX_INTEIRO = 4 * 1024 * 1024;
+
+export function caminhosPadrao(home = homedir(), env = process.env) {
+  const habblaud = join(home, '.habblaud');
+  return {
+    configFile: join(habblaud, 'mensageiro.json'),
+    raizClaude: env.CLAUDE_CONFIG_DIR?.trim() || join(home, '.claude'),
+    raizUsage: env.HABBLAUD_USAGE_DIR?.trim() || join(habblaud, 'usage'),
+    arquivoEstado: join(habblaud, 'mensageiro-estado.json'),
+    arquivoLog: join(habblaud, 'mensageiro.log'),
+  };
+}
+
+export function lerConfig(file) {
+  if (!existsSync(file)) {
+    throw new Error(`não encontrei ${file}. Crie com: {"servidor":"https://SEU-DOMINIO","maquina":"seu-nome","token":"segredo"}`);
+  }
+  let raw;
+  try {
+    raw = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw new Error(`${file} não é JSON válido: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const v = validateConfig(raw);
+  if ('errors' in v) throw new Error(`${file} com problemas:\n  - ${v.errors.join('\n  - ')}`);
+  return v.config;
+}
+
+/** Lista todos os arquivos (recursivo) de uma pasta; pasta ausente = []. */
+function listar(dir) {
+  const out = [];
+  const pilha = [dir];
+  while (pilha.length) {
+    const atual = pilha.pop();
+    let entradas;
+    try {
+      entradas = readdirSync(atual, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entradas) {
+      const p = join(atual, e.name);
+      if (e.isDirectory()) pilha.push(p);
+      else if (e.isFile()) out.push(p);
+    }
+  }
+  return out;
+}
+
+function lerTrecho(file, offset, length) {
+  const fd = openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(length);
+    const n = readSync(fd, buf, 0, length, offset);
+    return n === length ? buf : buf.subarray(0, n);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function msgErro(err) {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Monta o Mensageiro. Tudo injetável para teste: fetchImpl, log, now. `ciclo()` faz uma reconciliação completa;
+ * `iniciar()` liga o fs.watch + heartbeat e `parar()` desliga.
+ */
+export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, fetchImpl = fetch, log = console.log, now = Date.now }) {
+  const roots = { claude: raizClaude, usage: raizUsage };
+  const headers = { Authorization: `Bearer ${config.maquina}:${config.token}`, 'Content-Type': 'application/json' };
+  /** rel -> tamanho que o servidor confirmou ter. */
+  const remoto = new Map();
+  /** rel -> { file, mtimeMs } do último envio bem-sucedido (ou do arquivo que já estava igual no servidor). Serve para
+   *  detectar apagados e para reenviar arquivos inteiros reescritos com o mesmo tamanho (o mtime muda). */
+  const enviados = new Map(carregarEstado());
+  /** Caminhos que o servidor recusou com 400 (nome que ele não aceita etc.): não insistimos até reiniciar. */
+  const ignorados = new Set();
+  /** Avisos já dados (413, arquivo grande demais) para não encher o log a cada ciclo. */
+  const avisados = new Set();
+  const sujos = new Set();
+  let primeiraVez = true;
+  let backoff = 0;
+  let timer;
+  let heartbeat;
+  let watchers = [];
+  let rodando = false;
+  let pedirOutro = false;
+  let pedirCiclo = false;
+
+  function carregarEstado() {
+    try {
+      const j = JSON.parse(readFileSync(arquivoEstado, 'utf8'));
+      if (!Array.isArray(j.enviados)) return [];
+      const out = [];
+      for (const item of j.enviados) {
+        if (!Array.isArray(item) || typeof item[0] !== 'string') continue;
+        const v = item[1];
+        // formato antigo: só o caminho local; sem mtime, o arquivo inteiro sobe de novo uma vez (é pequeno).
+        if (typeof v === 'string') out.push([item[0], { file: v, mtimeMs: undefined }]);
+        else if (v && typeof v.file === 'string') out.push([item[0], { file: v.file, mtimeMs: typeof v.mtimeMs === 'number' ? v.mtimeMs : undefined }]);
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  }
+  function salvarEstado() {
+    try {
+      mkdirSync(dirname(arquivoEstado), { recursive: true });
+      writeFileSync(arquivoEstado, JSON.stringify({ enviados: [...enviados] }));
+    } catch (err) {
+      log(`não consegui salvar ${arquivoEstado}: ${msgErro(err)}`);
+    }
+  }
+
+  async function chamar(method, path, body) {
+    const res = await fetchImpl(`${config.servidor}${path}`, { method, headers, body });
+    let json = {};
+    try {
+      json = await res.json();
+    } catch {
+      /* corpo vazio */
+    }
+    if (res.status === 401) throw new Error(`o servidor recusou o token da máquina "${config.maquina}" (401): confira "token" em mensageiro.json e HABBLAUD_MIRROR_TOKENS no servidor`);
+    return { status: res.status, json: json ?? {} };
+  }
+
+  async function estadoRemoto() {
+    const r = await chamar('GET', '/api/mirror/state');
+    if (r.status !== 200) throw new Error(`GET /api/mirror/state devolveu ${r.status}: ${r.json?.error ?? ''}`);
+    remoto.clear();
+    for (const [rel, size] of Object.entries(r.json.files ?? {})) remoto.set(rel, size);
+  }
+
+  function avisarUmaVez(chave, msg) {
+    if (avisados.has(chave)) return;
+    avisados.add(chave);
+    log(msg);
+  }
+
+  /** 400 = o servidor nunca vai aceitar este caminho: avisa uma vez e para de tentar (sem backoff). */
+  function ignorar(rel, r, acao) {
+    ignorados.add(rel);
+    enviados.delete(rel);
+    log(`o servidor recusou ${acao} ${rel} (400: ${r.json?.error ?? 'pedido inválido'}); vou ignorar este arquivo até o Mensageiro reiniciar`);
+  }
+
+  /** 413 = grande demais ou máquina sem espaço no servidor: pula o arquivo neste ciclo (sem backoff). */
+  function pularGrande(rel, r) {
+    avisarUmaVez(`413:${rel}`, `o servidor não aceitou ${rel} (413: ${r.json?.error ?? 'grande demais'}); pulo por enquanto e tento de novo no próximo ciclo`);
+  }
+
+  /** Arquivo inteiro (sessão, uso, contexto): um só envio do byte 0, sempre que o mtime mudar desde o último envio. */
+  async function enviarInteiro(file, rel, size, mtimeMs) {
+    const anterior = enviados.get(rel);
+    const igualNoServidor = remoto.get(rel) === size;
+    if (size === 0) return; // vazio: espera o próximo conteúdo (mesma regra de planUpload)
+    if (igualNoServidor && anterior && anterior.mtimeMs === mtimeMs) return;
+    if (size > MAX_INTEIRO) {
+      avisarUmaVez(`grande:${rel}`, `${rel} tem ${size} bytes, acima do limite de ${MAX_INTEIRO} para arquivos inteiros; não vou enviar`);
+      return;
+    }
+    let bytes;
+    try {
+      bytes = readFileSync(file);
+    } catch {
+      return; // sumiu entre a listagem e o envio
+    }
+    if (bytes.length === 0 || bytes.length > MAX_INTEIRO) return; // mudou no meio do caminho: o próximo ciclo resolve
+    const r = await chamar('POST', '/api/mirror/append', appendBody(rel, 0, bytes));
+    if (r.status === 200) {
+      remoto.set(rel, r.json.size);
+      // guarda o mtime lido ANTES de ler o conteúdo: se o arquivo mudar depois, o próximo ciclo reenvia
+      enviados.set(rel, { file, mtimeMs });
+      avisados.delete(`413:${rel}`);
+      return;
+    }
+    if (r.status === 400) return ignorar(rel, r, 'o envio de');
+    if (r.status === 413) return pularGrande(rel, r);
+    throw new Error(`POST /api/mirror/append ${rel} devolveu ${r.status}: ${r.json?.error ?? ''}`);
+  }
+
+  /** Transcript (.jsonl): só cresce, então manda só o pedaço novo (por tamanho). */
+  async function enviarTranscript(file, rel, size, mtimeMs) {
+    let plan = planUpload(rel, size, remoto.get(rel));
+    if (!plan) {
+      if (size > 0 && remoto.get(rel) === size) enviados.set(rel, { file, mtimeMs });
+      return;
+    }
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      let conflito = false;
+      for (const c of chunks(plan.from, size, CHUNK)) {
+        const bytes = lerTrecho(file, c.offset, c.length);
+        if (bytes.length === 0) break;
+        const r = await chamar('POST', '/api/mirror/append', appendBody(rel, c.offset, bytes));
+        if (r.status === 200) {
+          remoto.set(rel, r.json.size);
+          continue;
+        }
+        if (r.status === 409 && typeof r.json.size === 'number') {
+          // o servidor tem outro tamanho: recomeça de onde ele está (ou do zero, se ele tem mais que nós)
+          remoto.set(rel, r.json.size);
+          conflito = true;
+          break;
+        }
+        if (r.status === 400) return ignorar(rel, r, 'o envio de');
+        if (r.status === 413) return pularGrande(rel, r);
+        throw new Error(`POST /api/mirror/append ${rel} devolveu ${r.status}: ${r.json?.error ?? ''}`);
+      }
+      if (!conflito) {
+        enviados.set(rel, { file, mtimeMs });
+        avisados.delete(`413:${rel}`);
+        return;
+      }
+      plan = planUpload(rel, size, remoto.get(rel));
+      if (!plan) {
+        enviados.set(rel, { file, mtimeMs });
+        return;
+      }
+    }
+    log(`${rel}: o servidor mudou de tamanho duas vezes seguidas; tento de novo no próximo ciclo`);
+  }
+
+  async function enviarArquivo(file, rel) {
+    if (ignorados.has(rel)) return;
+    let st;
+    try {
+      st = statSync(file);
+    } catch {
+      return; // sumiu entre a listagem e o envio
+    }
+    if (!st.isFile()) return;
+    if (wholeFile(rel)) await enviarInteiro(file, rel, st.size, st.mtimeMs);
+    else await enviarTranscript(file, rel, st.size, st.mtimeMs);
+  }
+
+  async function apagar(rel) {
+    if (ignorados.has(rel)) return;
+    const r = await chamar('POST', '/api/mirror/delete', JSON.stringify({ path: rel }));
+    if (r.status === 400) return ignorar(rel, r, 'apagar');
+    if (r.status !== 200) throw new Error(`POST /api/mirror/delete ${rel} devolveu ${r.status}: ${r.json?.error ?? ''}`);
+    remoto.delete(rel);
+    enviados.delete(rel);
+  }
+
+  /** Reconciliação completa: compara o disco com o servidor e manda o que falta. */
+  async function ciclo() {
+    try {
+      // o que o fs.watch marcar daqui em diante entra no próximo dreno; o que já estava marcado esta varredura cobre
+      sujos.clear();
+      await estadoRemoto();
+      const agora = now();
+      const locais = new Map();
+      for (const file of [...listar(raizClaude), ...listar(raizUsage)]) {
+        const rel = relPathOf(file, roots);
+        if (!rel || ignorados.has(rel)) continue;
+        if (primeiraVez && !enviados.has(rel)) {
+          let mtime = 0;
+          try {
+            mtime = statSync(file).mtimeMs;
+          } catch {
+            continue;
+          }
+          if (!wantedInitially(mtime, agora, remoto.has(rel))) continue;
+        }
+        locais.set(rel, file);
+      }
+      for (const [rel, file] of locais) await enviarArquivo(file, rel);
+      for (const rel of [...enviados.keys()]) if (!locais.has(rel) && !ignorados.has(rel) && remoto.has(rel)) await apagar(rel);
+      for (const rel of [...enviados.keys()]) if (!locais.has(rel)) enviados.delete(rel);
+      primeiraVez = false;
+      backoff = 0;
+      salvarEstado();
+    } catch (err) {
+      backoff = nextBackoff(backoff);
+      log(`falha ao sincronizar: ${msgErro(err)}. Tento de novo em ${Math.round(backoff / 1000)}s`);
+    }
+  }
+
+  /**
+   * Único lugar que trabalha (nunca dois ao mesmo tempo): faz a reconciliação completa quando é a primeira vez, quando
+   * está em backoff ou quando o heartbeat pediu; senão manda só os arquivos que o fs.watch marcou como mexidos.
+   */
+  async function drenar() {
+    if (rodando) {
+      pedirOutro = true;
+      return;
+    }
+    rodando = true;
+    try {
+      if (primeiraVez || backoff || pedirCiclo) {
+        pedirCiclo = false;
+        await ciclo();
+      } else {
+        const lista = [...sujos];
+        sujos.clear();
+        for (const file of lista) {
+          const rel = relPathOf(file, roots);
+          if (!rel || ignorados.has(rel)) continue;
+          if (existsSync(file)) await enviarArquivo(file, rel);
+          else if (remoto.has(rel)) await apagar(rel);
+        }
+        salvarEstado();
+      }
+    } catch (err) {
+      backoff = nextBackoff(backoff);
+      log(`falha ao enviar: ${msgErro(err)}. Tento de novo em ${Math.round(backoff / 1000)}s`);
+    } finally {
+      rodando = false;
+      if (pedirOutro || backoff) {
+        pedirOutro = false;
+        agendar(backoff || DEBOUNCE_MS);
+      }
+    }
+  }
+
+  function agendar(ms) {
+    clearTimeout(timer);
+    timer = setTimeout(() => void drenar(), ms);
+  }
+
+  function marcar(dir, nome) {
+    if (!nome) return;
+    sujos.add(join(dir, nome.toString()));
+    agendar(backoff || DEBOUNCE_MS);
+  }
+
+  function iniciar() {
+    for (const dir of [raizClaude, raizUsage]) {
+      try {
+        mkdirSync(dir, { recursive: true });
+        watchers.push(watch(dir, { recursive: true }, (_ev, nome) => marcar(dir, nome)));
+      } catch (err) {
+        log(`não consegui observar ${dir}: ${msgErro(err)}`);
+      }
+    }
+    heartbeat = setInterval(() => {
+      // não chama ciclo() direto: pede ao drenar(), que nunca roda dois trabalhos ao mesmo tempo
+      pedirCiclo = true;
+      void drenar();
+    }, HEARTBEAT_MS);
+    agendar(0);
+    log(`Mensageiro ligado: máquina "${config.maquina}" → ${config.servidor}`);
+  }
+
+  function parar() {
+    clearTimeout(timer);
+    clearInterval(heartbeat);
+    for (const w of watchers) w.close();
+    watchers = [];
+  }
+
+  return { ciclo, drenar, iniciar, parar, remoto, ignorados };
+}
+
+async function main() {
+  const p = caminhosPadrao();
+  mkdirSync(dirname(p.arquivoLog), { recursive: true });
+  const log = (msg) => {
+    const linha = `${new Date().toISOString()} ${msg}`;
+    console.log(linha);
+    try {
+      appendFileSync(p.arquivoLog, linha + '\n');
+    } catch {
+      /* sem log em disco */
+    }
+  };
+  let config;
+  try {
+    config = lerConfig(p.configFile);
+  } catch (err) {
+    console.error(msgErro(err));
+    process.exit(2);
+  }
+  const m = criarMensageiro({ config, raizClaude: p.raizClaude, raizUsage: p.raizUsage, arquivoEstado: p.arquivoEstado, log });
+  m.iniciar();
+  const sair = () => {
+    m.parar();
+    process.exit(0);
+  };
+  process.on('SIGINT', sair);
+  process.on('SIGTERM', sair);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) void main();
