@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mdnsCommand } from '../../scripts/remote-mdns';
 import { parseArgs, passwordProblem, remoteEnv, urlFor } from '../../scripts/remote-setup';
-import { remotePortsFrom, renderOverride } from '../../scripts/docker-up';
+import { remoteConfiguredIn, remotePortsFrom, renderOverride } from '../../scripts/docker-up';
 import { startRemoteListener, type RemoteListener } from '../http/remote';
 import { setQuiet } from '../log';
 import { HAS_POSIX_MODES, tempDir } from '../test/fixtures';
@@ -109,6 +109,11 @@ describe('setup e anúncio', () => {
       '0.0.0.0:80:4748',
     ]);
     expect(remotePortsFrom('HABBLAUD_REMOTE_USER=ana\n')).toEqual(['127.0.0.1:4748:4748']);
+    // só com HABBLAUD_REMOTE_USERS (vários logins, sem o par legado) também publica
+    expect(remotePortsFrom('HABBLAUD_REMOTE_USERS=rafael:x,gabriel:y\n')).toEqual(['127.0.0.1:4748:4748']);
+    expect(remoteConfiguredIn('HABBLAUD_REMOTE_USERS=rafael:x\n')).toBe(true);
+    expect(remoteConfiguredIn('HABBLAUD_REMOTE_USER=ana\n')).toBe(true);
+    expect(remoteConfiguredIn('HABBLAUD_REMOTE_PORT=443\n')).toBe(false);
     const yaml = renderOverride([], new Date(0), undefined, undefined, [], undefined, ['0.0.0.0:80:4748']);
     expect(yaml).toMatch(/    ports:\n      - "0\.0\.0\.0:80:4748"/);
   });

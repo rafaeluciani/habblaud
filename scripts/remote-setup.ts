@@ -14,6 +14,7 @@ import { homedir, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { REMOTE_USER_RE } from '../server/http/remote';
 import { addToList, readEnvValue, updateEnv } from '../server/remote/envfile';
 import { hashPassword } from '../server/remote/password';
 import { tr } from '../shared/i18n';
@@ -280,7 +281,10 @@ async function main(): Promise<void> {
   }
 
   const user = args.user ?? (args.passwordStdin ? undefined : await ask(tr('Usuário do login'), readEnvValue(current, 'HABBLAUD_REMOTE_USER') ?? userInfo().username));
-  if (!user || /\s/.test(user)) throw new Error(tr('usuário inválido (sem espaços)'));
+  // O mesmo padrão do servidor: fora dele o login entraria e a sessão seria recusada logo em seguida.
+  if (!user || !REMOTE_USER_RE.test(user)) {
+    throw new Error(tr('usuário inválido ({0}); use só letras, números, ponto, hífen e sublinhado, até 32 caracteres', [user ?? '']));
+  }
 
   let password: string;
   if (args.passwordStdin) {

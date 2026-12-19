@@ -54,6 +54,34 @@ describe('parseRemoteConfig com vários usuários', () => {
   });
 });
 
+describe('parseRemoteConfig: nomes que a sessão não aceitaria', () => {
+  it('USR-07 usuário legado fora do padrão desliga o acesso com aviso', () => {
+    for (const name of ['joão', 'rafael@casa', 'a+b', 'x'.repeat(33)]) {
+      const r = parseRemoteConfig({ ...ENV_BASE, HABBLAUD_REMOTE_USER: name, HABBLAUD_REMOTE_PASSWORD_HASH: HASH_L }, false, () => false);
+      expect(r.config, name).toBeUndefined();
+      expect(r.warning, name).toMatch(/HABBLAUD_REMOTE_USER inválido/);
+      expect(r.warning, name).toContain(name);
+      expect(r.warning, name).not.toContain(HASH_L);
+    }
+    // nomes no padrão continuam valendo, e o token emitido para eles verifica
+    const ok = parseRemoteConfig({ ...ENV_BASE, HABBLAUD_REMOTE_USER: 'ana.b-c_1', HABBLAUD_REMOTE_PASSWORD_HASH: HASH_L }, false, () => false);
+    const s = new RemoteSessions(SECRET, ok.config!);
+    expect(s.verify(s.issue().token)).toBe(true);
+  });
+
+  it('USR-08 nome repetido entre HABBLAUD_REMOTE_USER e HABBLAUD_REMOTE_USERS desliga o acesso com aviso', () => {
+    const r = parseRemoteConfig(
+      { ...ENV_BASE, HABBLAUD_REMOTE_USER: 'rafael', HABBLAUD_REMOTE_PASSWORD_HASH: HASH_L, HABBLAUD_REMOTE_USERS: `gabriel:${HASH_G},rafael:${HASH_R}` },
+      false,
+      () => false,
+    );
+    expect(r.config).toBeUndefined();
+    expect(r.warning).toMatch(/nome repetido entre HABBLAUD_REMOTE_USER e HABBLAUD_REMOTE_USERS \(rafael\)/);
+    expect(r.warning).not.toContain(HASH_R);
+    expect(r.warning).not.toContain(HASH_L);
+  });
+});
+
 describe('RemoteSessions v2', () => {
   const users = new Map([
     ['rafael', { passwordHash: parsePasswordHash(HASH_R)!, passwordHashText: HASH_R }],

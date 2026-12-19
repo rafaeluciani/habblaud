@@ -614,6 +614,11 @@ async function up(opts: Options, port: number): Promise<void> {
  * Acesso remoto ligado no .env (npm run remote:setup): confere o certificado do servidor e o refaz quando o IP do Wi-Fi
  * mudou ou ele está perto de vencer (a CA continua a mesma, então o celular segue confiando). Devolve a pasta a montar.
  */
+/** Acesso pelo celular configurado no .env: o par legado (HABBLAUD_REMOTE_USER) ou a lista HABBLAUD_REMOTE_USERS. */
+export function remoteConfiguredIn(env: string): boolean {
+  return !!readEnvValue(env, 'HABBLAUD_REMOTE_USER') || !!readEnvValue(env, 'HABBLAUD_REMOTE_USERS');
+}
+
 function prepareRemoteTls(): string | undefined {
   let env = '';
   try {
@@ -621,7 +626,7 @@ function prepareRemoteTls(): string | undefined {
   } catch {
     return undefined;
   }
-  if (!readEnvValue(env, 'HABBLAUD_REMOTE_USER')) return undefined;
+  if (!remoteConfiguredIn(env)) return undefined;
   const paths = tlsPaths(remoteTlsBase(HOME));
   if (!statOk(paths.caCert)) {
     warn(tr('acesso remoto configurado, mas sem a CA local: rode npm run remote:setup.'));
@@ -640,13 +645,13 @@ function prepareRemoteTls(): string | undefined {
 }
 
 /**
- * Portas do acesso pelo celular, só com ele configurado (HABBLAUD_REMOTE_USER no .env): a remota (HABBLAUD_REMOTE_PORT,
+ * Portas do acesso pelo celular, só com ele configurado (HABBLAUD_REMOTE_USER ou HABBLAUD_REMOTE_USERS no .env): a remota (HABBLAUD_REMOTE_PORT,
  * padrão 4748) e, se houver, HABBLAUD_REMOTE_HTTP_PORT (o setup grava 80 quando a remota é a 443), que cai na mesma
  * porta do container e responde HTTP com 308 para https:// — quem digita só "meuclaude.local" cai no HTTPS. Sem o
  * setup, nada é publicado além da 4747.
  */
 export function remotePortsFrom(env: string): string[] {
-  if (!readEnvValue(env, 'HABBLAUD_REMOTE_USER')) return [];
+  if (!remoteConfiguredIn(env)) return [];
   const bind = readEnvValue(env, 'HABBLAUD_REMOTE_BIND') || '127.0.0.1';
   const valid = (n: number) => Number.isInteger(n) && n > 0 && n < 65536;
   const raw = readEnvValue(env, 'HABBLAUD_REMOTE_PORT');

@@ -48,7 +48,9 @@ export interface RemoteUser {
   passwordHashText: string;
 }
 
-const USER_RE = /^[A-Za-z0-9_.-]{1,32}$/;
+/** Nomes de login aceitos (o mesmo padrão que o token de sessão v2 carrega; o remote:setup usa este). */
+export const REMOTE_USER_RE = /^[A-Za-z0-9_.-]{1,32}$/;
+const USER_RE = REMOTE_USER_RE;
 
 /**
  * HABBLAUD_REMOTE_USERS="usuario:hash,usuario:hash". O nome vai até o PRIMEIRO ":" (o hash também tem ":").
@@ -121,6 +123,10 @@ export function parseRemoteConfig(
   const users = new Map<string, RemoteUser>();
   if (user || hashText) {
     if (!user || !hashText) return { warning: tr('acesso remoto desligado: faltam HABBLAUD_REMOTE_USER e HABBLAUD_REMOTE_PASSWORD_HASH; rode npm run remote:setup') };
+    // Um nome fora do padrão entraria, mas o token emitido para ele nunca seria aceito (login em laço sem aviso).
+    if (!USER_RE.test(user)) {
+      return { warning: tr('acesso remoto desligado: HABBLAUD_REMOTE_USER inválido ({0}); use só letras, números, ponto, hífen e sublinhado, até 32 caracteres', [user]) };
+    }
     const passwordHash = parsePasswordHash(hashText);
     if (!passwordHash) return { warning: tr('acesso remoto desligado: HABBLAUD_REMOTE_PASSWORD_HASH inválido; rode npm run remote:setup') };
     users.set(user, { passwordHash, passwordHashText: hashText });
@@ -131,7 +137,12 @@ export function parseRemoteConfig(
     if (parsed.invalid.length) {
       return { warning: tr('acesso remoto desligado: HABBLAUD_REMOTE_USERS com entrada inválida ({0}); formato usuario:hash,usuario:hash', [parsed.invalid.join(', ')]) };
     }
-    for (const [name, u] of parsed.users) if (!users.has(name)) users.set(name, u);
+    // O mesmo nome nos dois lugares é ambíguo (qual senha vale?): desliga em vez de ignorar uma delas em silêncio.
+    const repeated = [...parsed.users.keys()].filter((name) => users.has(name));
+    if (repeated.length) {
+      return { warning: tr('acesso remoto desligado: nome repetido entre HABBLAUD_REMOTE_USER e HABBLAUD_REMOTE_USERS ({0})', [repeated.join(', ')]) };
+    }
+    for (const [name, u] of parsed.users) users.set(name, u);
   }
   const first = users.entries().next().value;
   if (!first) return { warning: tr('acesso remoto desligado: nenhum usuário válido; rode npm run remote:setup') };
