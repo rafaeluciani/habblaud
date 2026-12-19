@@ -63,7 +63,7 @@ export function handleNotesRoute(
       if (typeof b.room !== 'string' || !b.room) return sendJson(res, 400, { error: tr('esperado {room, text}') });
       if (path === '/api/notes') {
         if (!deps.roomExists(b.room)) return sendJson(res, 404, { error: tr('sala não encontrada') });
-        return reply(store.add(b.room, b.text, access.by), 201);
+        return reply(store.add(b.room, b.text, access.by, (id) => !deps.roomExists(id)), 201);
       }
       if (typeof b.id !== 'string' || !b.id) return sendJson(res, 400, { error: tr('esperado {room, id}') });
       if (path === '/api/notes/done') {

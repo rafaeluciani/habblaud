@@ -48,9 +48,10 @@ export class NotesStore {
     return () => void this.listeners.delete(cb);
   }
 
-  add(room: string, rawText: unknown, by?: string): NoteResult {
+  /** `closed`: a sala deixou de existir? (abre vaga no teto de salas; ver NotesBoardModel.add). */
+  add(room: string, rawText: unknown, by?: string, closed?: (room: string) => boolean): NoteResult {
     const before = this.model.all();
-    const r = this.model.add(room, rawText, by);
+    const r = this.model.add(room, rawText, by, closed);
     return 'note' in r ? this.commit(before, r) : r;
   }
 

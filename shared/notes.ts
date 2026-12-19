@@ -21,8 +21,16 @@ export interface Note {
   done?: { by?: string; at: number };
 }
 
-/** O quadro todo: id da sala → recados (do mais antigo para o mais novo). Sala sem recados não aparece. */
+/**
+ * O quadro todo: id da sala → recados (do mais antigo para o mais novo). Sala sem recados não aparece. Montado sem
+ * protótipo (Object.create(null)); leia sempre por `notesOf`, para um id como `constructor` não achar nada herdado.
+ */
 export type NotesBoard = Record<string, Note[]>;
+
+/** Os recados de uma sala (só chaves próprias do quadro; sala sem recados = lista vazia). */
+export function notesOf(board: NotesBoard, room: string): Note[] {
+  return Object.hasOwn(board, room) ? board[room] : [];
+}
 
 /**
  * Limpa o texto de um recado: tira caracteres de controle e de direção do texto (que embaralham a leitura; o \u200d fica, ele monta emojis), junta
@@ -93,18 +101,26 @@ export class NotesBoardModel {
 
   /** O quadro todo (cópia: quem recebe não mexe no guardado). */
   all(): NotesBoard {
-    const out: NotesBoard = {};
+    // Sem protótipo: uma sala com id `__proto__` vira chave comum (e sai no JSON), não troca o protótipo.
+    const out: NotesBoard = Object.create(null) as NotesBoard;
     for (const [room, list] of this.board) out[room] = list.map(copy);
     return out;
   }
 
-  add(room: string, rawText: unknown, by?: string): NoteResult {
+  /**
+   * `closed(sala)` diz se a sala deixou de existir. Só é consultado com o quadro no teto de salas: as salas fechadas em
+   * que todos os recados já estão feitos são descartadas para abrir vaga (recado pendente nunca some sozinho).
+   */
+  add(room: string, rawText: unknown, by?: string, closed?: (room: string) => boolean): NoteResult {
     if (typeof rawText !== 'string' || !room || room.length > NOTE_ROOM_ID_MAX) return { error: 'invalid', reason: tr('esperado {room, text}') };
     const text = cleanNoteText(rawText);
     if (!text) return { error: 'invalid', reason: tr('o recado está vazio') };
     if (text.length > NOTE_TEXT_MAX) return { error: 'too-long', reason: tr('recado longo demais (máximo de {0} caracteres)', [NOTE_TEXT_MAX]) };
     const list = this.board.get(room) ?? [];
     if (list.length >= NOTES_PER_ROOM_MAX) return { error: 'full', reason: tr('esta sala já tem {0} recados: apague os que já foram feitos', [NOTES_PER_ROOM_MAX]) };
+    if (!this.board.has(room) && this.board.size >= NOTE_ROOMS_MAX && closed) {
+      for (const [r, notes] of [...this.board]) if (r !== room && notes.every((n) => n.done) && closed(r)) this.board.delete(r);
+    }
     if (!this.board.has(room) && this.board.size >= NOTE_ROOMS_MAX) return { error: 'full', reason: tr('recados demais guardados: apague os de salas antigas') };
     const note: Note = { id: this.newId(), text, at: this.now() };
     const who = cleanBy(by);

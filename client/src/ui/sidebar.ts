@@ -19,6 +19,7 @@ import { focusPermission } from './permission';
 import { officeIsEmpty } from './overlays';
 import { createAgentRow, updateAgentRow } from './rows';
 import { createAccountChip, createProgress, updateAccountChip, updateProgress } from './widgets';
+import { notesOf } from '../../../shared/notes';
 import { tr } from '../../../shared/i18n';
 
 interface RoomRefs {
@@ -377,7 +378,7 @@ export class Sidebar implements UiComponent {
     r.head.classList.toggle('is-selected', selected);
     setAttr(r.head, 'aria-current', selected ? 'true' : null);
     section.classList.toggle('is-empty', present === 0);
-    const notes = this.ctx.store.notes[g.room.id] ?? [];
+    const notes = notesOf(this.ctx.store.notes, g.room.id);
     r.notes.update(g.room.id, notes, access().notes === true);
     // Sala sem ninguém mas com recado pendente: o recado continua legível (a sala apagada vale só para o cabeçalho).
     section.classList.toggle('has-notes', notes.some((n) => !n.done));

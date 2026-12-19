@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanNoteText, NOTE_AUTHOR_RE, NOTE_ROOMS_MAX, NOTE_TEXT_MAX, NOTES_PER_ROOM_MAX, type NotesBoard } from '../../shared/notes';
+import { cleanNoteText, notesOf, NOTE_AUTHOR_RE, NOTE_ROOMS_MAX, NOTE_TEXT_MAX, NOTES_PER_ROOM_MAX, type NotesBoard } from '../../shared/notes';
 import { parseAllow, REMOTE_USER_RE } from '../http/remote';
 import { NotesStore } from './store';
 
@@ -51,6 +51,40 @@ describe('NotesStore', () => {
     for (let i = 1; i < NOTE_ROOMS_MAX; i++) expect(s.add(`sala${i}`, 'x')).toHaveProperty('note');
     expect(s.add('sala-nova', 'x')).toMatchObject({ error: 'full' });
     expect(s.add('sala1', 'na sala que já existe ainda cabe')).toHaveProperty('note');
+  });
+
+  it('no teto de salas, sala fechada só com recados feitos abre vaga; pendente nunca some sozinho', () => {
+    const s = memory();
+    for (let i = 0; i < NOTE_ROOMS_MAX; i++) s.add(`sala${i}`, 'x');
+    const closed = (r: string) => r === 'sala0' || r === 'sala1';
+    // sala0 e sala1 fecharam, mas os recados delas ainda estão pendentes: continua cheio.
+    expect(s.add('sala-nova', 'x', undefined, closed)).toMatchObject({ error: 'full' });
+    s.setDone('sala0', s.all().sala0[0].id, true);
+    // sala0 fechada e toda feita: sai e dá lugar à nova; sala1 (pendente) e as abertas ficam.
+    expect(s.add('sala-nova', 'x', undefined, closed)).toHaveProperty('note');
+    expect(Object.keys(s.all())).not.toContain('sala0');
+    expect(Object.keys(s.all())).toContain('sala1');
+    expect(Object.keys(s.all())).toHaveLength(NOTE_ROOMS_MAX);
+    // Sem o teto batido, nada é descartado.
+    const t = memory();
+    t.add('a', 'x');
+    t.setDone('a', t.all().a[0].id, true);
+    t.add('b', 'x', undefined, () => true);
+    expect(Object.keys(t.all()).sort()).toEqual(['a', 'b']);
+  });
+
+  it('ids de sala como __proto__ e constructor são chaves comuns, nunca herdadas', () => {
+    const s = memory();
+    s.add('__proto__', 'a');
+    const board = s.all();
+    expect(Object.keys(board)).toEqual(['__proto__']);
+    expect(JSON.parse(JSON.stringify(board))).toHaveProperty(['__proto__']);
+    expect(notesOf(board, '__proto__')).toHaveLength(1);
+    expect(notesOf(board, 'constructor')).toEqual([]);
+    expect(notesOf(board, 'toString')).toEqual([]);
+    const again = memory();
+    (again as unknown as { model: { replace(r: unknown): void } }).model.replace(JSON.parse('{"__proto__":[{"id":"n","text":"t","at":1}]}'));
+    expect(notesOf(again.all(), '__proto__')[0].text).toBe('t');
   });
 
   it('marca feito (idempotente), desmarca, apaga; sala vazia some do quadro', () => {
