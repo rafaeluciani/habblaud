@@ -12280,3 +12280,5 @@ html.is-replay #world {
 .ui-social[open] > summary.ui-social__toggle::before { content: '▾'; }
 .ui-social > summary.ui-social__toggle:hover { opacity: 1; }
 .ui-social__hint { font-size: 0.78em; opacity: 0.7; margin-left: 6px; font-weight: 400; }
+.ui-social > summary.ui-social__toggle { display: flex; align-items: center; justify-content: flex-start; gap: 0; }
+.ui-social > summary.ui-social__toggle > .ui-sec__extra { margin-left: auto; }
