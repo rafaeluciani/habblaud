@@ -1,5 +1,5 @@
 // Quadro de recados: limpeza do texto, tetos, feito/apagar, aviso de mudança e gravação atômica em disco.
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -93,6 +93,31 @@ describe('NotesStore', () => {
     const again = new NotesStore(file);
     again.load();
     expect(again.all()).toEqual(s.all());
+  });
+
+  it('disco recusou: devolve erro, desfaz na memória e não avisa ninguém', () => {
+    const blocker = join(tmp(), 'bloqueio');
+    writeFileSync(blocker, 'um arquivo onde devia ser pasta');
+    const s = new NotesStore(join(blocker, 'notes.json'), () => 5, () => 'id1');
+    const seen: NotesBoard[] = [];
+    s.onChange((b) => seen.push(b));
+    const r = s.add('projeto:Loja', 'Conferir pedidos', 'rafael');
+    expect(r).toMatchObject({ error: 'storage' });
+    expect(s.all()).toEqual({});
+    expect(seen).toEqual([]);
+  });
+
+  it('disco recusou ao marcar feito ou apagar: o recado volta como estava', () => {
+    const dir = tmp();
+    const file = join(dir, 'dados', 'notes.json');
+    const s = new NotesStore(file, () => 5, () => 'id1');
+    s.add('projeto:Loja', 'Conferir pedidos');
+    const before = s.all();
+    // Uma pasta no lugar do temporário faz a gravação falhar.
+    mkdirSync(`${file}.tmp`);
+    expect(s.setDone('projeto:Loja', 'id1', true)).toMatchObject({ error: 'storage' });
+    expect(s.remove('projeto:Loja', 'id1')).toMatchObject({ error: 'storage' });
+    expect(s.all()).toEqual(before);
   });
 
   it('ao ler, descarta o torto e limpa o resto; arquivo ilegível ou ausente = quadro vazio', () => {

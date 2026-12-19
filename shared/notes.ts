@@ -40,7 +40,8 @@ export const NOTE_ROOM_ID_MAX = 512;
 /** Autor aceito: o mesmo formato do usuário do painel (server/http/remote.ts REMOTE_USER_RE). */
 export const NOTE_AUTHOR_RE = /^[A-Za-z0-9_.-]{1,32}$/;
 
-export type NoteResult = { note: Note } | { error: 'invalid' | 'too-long' | 'full' | 'not-found'; reason: string };
+/** `storage` = o servidor não conseguiu gravar (disco cheio, sem permissão): nada mudou. */
+export type NoteResult = { note: Note } | { error: 'invalid' | 'too-long' | 'full' | 'not-found' | 'storage'; reason: string };
 
 function cleanBy(v: unknown): string | undefined {
   return typeof v === 'string' && NOTE_AUTHOR_RE.test(v) ? v : undefined;

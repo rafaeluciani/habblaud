@@ -20,7 +20,7 @@ export interface NoteRouteDeps {
 /** Corpo pequeno: um recado tem no máximo 200 caracteres. */
 const BODY_MAX = 8 * 1024;
 
-const STATUS: Record<'invalid' | 'too-long' | 'full' | 'not-found', number> = { invalid: 400, 'too-long': 400, full: 409, 'not-found': 404 };
+const STATUS: Record<Extract<NoteResult, { error: string }>['error'], number> = { invalid: 400, 'too-long': 400, full: 409, 'not-found': 404, storage: 500 };
 
 export function isNotesPath(path: string): boolean {
   return path === '/api/notes' || path === '/api/notes/done' || path === '/api/notes/delete';

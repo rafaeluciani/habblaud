@@ -49,26 +49,38 @@ export class NotesStore {
   }
 
   add(room: string, rawText: unknown, by?: string): NoteResult {
+    const before = this.model.all();
     const r = this.model.add(room, rawText, by);
-    if ('note' in r) this.changed();
-    return r;
+    return 'note' in r ? this.commit(before, r) : r;
   }
 
   /** Marca (ou desmarca) como feito. */
   setDone(room: string, id: string, done: boolean, by?: string): NoteResult {
+    const before = this.model.all();
     const { changed, ...r } = this.model.setDone(room, id, done, by);
-    if (changed) this.changed();
-    return r as NoteResult;
+    return changed ? this.commit(before, r as NoteResult) : (r as NoteResult);
   }
 
   remove(room: string, id: string): NoteResult {
+    const before = this.model.all();
     const r = this.model.remove(room, id);
-    if ('note' in r) this.changed();
+    return 'note' in r ? this.commit(before, r) : r;
+  }
+
+  /**
+   * Grava a mudança já feita na memória e avisa quem escuta. Se o disco recusar, desfaz na memória (volta a `before`),
+   * não avisa ninguém e devolve o erro: o recado não pode parecer guardado e sumir no próximo reinício.
+   */
+  private commit(before: NotesBoard, r: NoteResult): NoteResult {
+    if (!this.save()) {
+      this.model.replace(before);
+      return { error: 'storage', reason: tr('não consegui guardar o recado no servidor; tente de novo') };
+    }
+    this.changed();
     return r;
   }
 
   private changed(): void {
-    this.save();
     const board = this.all();
     for (const cb of this.listeners) {
       try {
@@ -79,8 +91,9 @@ export class NotesStore {
     }
   }
 
-  private save(): void {
-    if (!this.file) return;
+  /** Devolve se gravou (sem arquivo, só memória, sempre "gravou"). */
+  private save(): boolean {
+    if (!this.file) return true;
     try {
       mkdirSync(dirname(this.file), { recursive: true });
       const tmp = `${this.file}.tmp`;
@@ -88,8 +101,10 @@ export class NotesStore {
       // O `mode` só vale na criação: um temporário que já existia pode ter vindo frouxo.
       if (process.platform !== 'win32') chmodSync(tmp, FILE_MODE);
       renameSync(tmp, this.file);
+      return true;
     } catch (err) {
       log.warn(tr('Não consegui gravar {0}: {1}', [this.file, errMsg(err)]));
+      return false;
     }
   }
 }

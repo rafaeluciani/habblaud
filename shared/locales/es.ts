@@ -4072,4 +4072,5 @@ export const ES: Readonly<Record<string, string>> = {
   "feito por {0} · {1}": "hecho por {0} · {1}",
   "{0} · {1}": "{0} · {1}",
   "Resumo do dia falhou: {0}": "El resumen del día falló: {0}",
+  "não consegui guardar o recado no servidor; tente de novo": "no pude guardar la nota en el servidor; inténtalo de nuevo",
 };
