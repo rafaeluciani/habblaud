@@ -30,7 +30,7 @@ import { nameKey, type AppearanceParts } from '../../shared/appearance';
 import { DemoSimulator } from '../../shared/demo/simulator';
 import { describeGitHubEvent, githubEventKey, RoomEffects, type GitHubEvent } from '../../shared/github';
 import { hash32 } from '../../shared/hash';
-import { nameFromType, uniqueName } from '../../shared/names';
+import { nameFromType, uniqueName, type PersonName } from '../../shared/names';
 import { applyPermission } from '../permissions/registry';
 import type { NameStore, StoredCharacter } from './names';
 import { PROJECT_ROOM_PREFIX } from './project-map';
@@ -59,6 +59,8 @@ const FEED_LIMIT = 200;
 
 export interface OfficeDeps {
   names: NameStore;
+  /** Pool de nomes só dos subagentes (HABBLAUD_SUB_NAMES): com ele, o nome não vem do tipo do subagente. */
+  subNamePool?: readonly PersonName[];
   /** Nome escolhido pelo usuário para a sala da pasta (model/room-aliases.ts), se houver. */
   roomAlias?: (path: string) => string | undefined;
   /** Nomeia a sala com o título da sessão do agente principal quando não há apelido (HABBLAUD_ROOM_TITLES). */
@@ -686,8 +688,9 @@ export class Office {
     const taken = this.takenNames();
     // Com tipo, o personagem chama-se pelo tipo ("code-reviewer" → "Code Reviewer"), e dois do mesmo
     // tipo ao mesmo tempo ficam "Code Reviewer" e "Code Reviewer 2". Sem tipo, continua o sorteio.
-    const typed = p.subagentType ? nameFromType(p.subagentType) : null;
-    const person = typed ? { name: uniqueName(typed.name, taken), look: typed.look } : this.deps.names.assign(p.id, taken);
+    const pool = this.deps.subNamePool;
+    const typed = !pool && p.subagentType ? nameFromType(p.subagentType) : null;
+    const person = typed ? { name: uniqueName(typed.name, taken), look: typed.look } : this.deps.names.assign(p.id, taken, pool);
     const info: AgentInfo = {
       id: p.id,
       kind: 'sub',

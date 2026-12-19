@@ -112,15 +112,17 @@ export class NameStore {
     }
   }
 
-  /** Nome de `key`: o persistido, se não colidir com `used`; senão um novo do pool. */
-  assign(key: string, used: ReadonlySet<string>): PersonName {
+  /**
+   * Nome de `key`: o persistido, se não colidir com `used` (e, com `pool`, se for um nome dele); senão um novo do pool.
+   */
+  assign(key: string, used: ReadonlySet<string>, pool?: readonly PersonName[]): PersonName {
     const stored = this.names.get(key);
-    if (stored && !used.has(stored.name)) {
+    if (stored && !used.has(stored.name) && (!pool || pool.some((p) => p.name === stored.name))) {
       stored.at = this.now();
       this.scheduleFlush();
       return { name: stored.name, look: stored.look };
     }
-    const person = pickName(key, used);
+    const person = pickName(key, used, pool);
     // Nome trocado por conflito: a aparência guardada continua (é ela que reconhece o agente).
     this.remember(key, person, stored?.seed !== undefined ? { seed: stored.seed, parts: stored.parts } : undefined);
     return person;

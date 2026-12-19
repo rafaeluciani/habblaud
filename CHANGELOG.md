@@ -23,6 +23,7 @@ do meio (0.**3**.0).
 - **Salas com nome de projeto.** `HABBLAUD_PROJECT_MAP="Ultrafit=ecom-*,ultrafit*;Resulta=resulta*"` nomeia a sala
   "Projeto · pasta" quando ninguém a renomeou.
 - **Marca RAFAGA.** O logotipo do topo, a placa da recepção, o título da aba, o nome do app instalado, as notificações e a tela de login mostram "RAFAGA" no lugar de "Habblaud". Ícone novo (um "R" com a rajada de vento) no favicon, no app e na imagem de compartilhamento.
+- **Subagentes com nomes de The Office.** Com `HABBLAUD_SUB_NAMES=office`, cada subagente ganha um nome da turma (Michael, Dwight, Pam, Jim...), fixo enquanto ele existir.
 - **Layout compacto por padrão.** O escritório abre só com recepção e lounge com copa (sem banheiros); o layout completo continua nos Ajustes.
 - **Sala de projeto pelo título.** `HABBLAUD_PROJECT_TITLES="Ultrafit=ultrafit,bodysculpt;Resulta=resulta"`: a
   conversa aberta numa pasta que nenhum projeto reconhece (a pasta de usuário, por exemplo) vai para a sala do projeto

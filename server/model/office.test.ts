@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nameKey } from '../../shared/appearance';
-import { NAME_POOL, nameFromType } from '../../shared/names';
+import { NAME_POOL, OFFICE_POOL, nameFromType } from '../../shared/names';
 import { setQuiet } from '../log';
 import { subagentTypeOf } from '../sources/subagents';
 import { NameStore } from './names';
@@ -199,5 +199,43 @@ describe('subagentTypeOf', () => {
     expect(subagentTypeOf(undefined, 'explore')).toBe('explore');
     expect(subagentTypeOf(undefined, undefined)).toBeUndefined();
     expect(subagentTypeOf({ agentType: 'workflow-subagent' }, undefined)).toBeUndefined();
+  });
+});
+
+describe('nomes de The Office para subagentes (HABBLAUD_SUB_NAMES=office)', () => {
+  function officeWithPool() {
+    const names = new NameStore(null);
+    const office = new Office({
+      names,
+      subNamePool: OFFICE_POOL,
+      version: 't',
+      startedAt: 1_000_000,
+      accounts: () => [],
+      sources: () => [],
+      accountName: () => 'Conta C',
+      now: () => 1_000_000,
+    });
+    office.addMain({ id: 'acc:1', account: 'acc', sessionId: 's1', cwd: '/p/a', role: 'x', startedAt: 1_000_000, status: 'working' });
+    const addSub = (id: string, subagentType?: string) =>
+      office.addSub({ id, parentId: 'acc:1', sessionId: 's1', role: 'Subagente', subagentType, background: false, startedAt: 1_000_000 });
+    return { office, names, addSub };
+  }
+  const inOffice = (name: string) => OFFICE_POOL.some((p) => p.name === name);
+
+  it('OFN-01: subagente com e sem tipo recebe nome da turma; o principal continua do pool normal', () => {
+    const { office, addSub } = officeWithPool();
+    addSub('s1:a', 'code-reviewer');
+    addSub('s1:b');
+    expect(inOffice(office.get('s1:a')!.name)).toBe(true);
+    expect(inOffice(office.get('s1:b')!.name)).toBe(true);
+    expect(office.get('s1:a')!.name).not.toBe(office.get('s1:b')!.name);
+    expect(inPool(office.get('acc:1')!.name)).toBe(true);
+  });
+
+  it('OFN-02: nome antigo guardado fora da turma é trocado por um da turma', () => {
+    const { office, names, addSub } = officeWithPool();
+    names.remember('s1:c', { name: 'Ana', look: 'f' });
+    addSub('s1:c');
+    expect(inOffice(office.get('s1:c')!.name)).toBe(true);
   });
 });

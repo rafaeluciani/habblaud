@@ -22,6 +22,7 @@ import { DayStatsService } from './history/daystats';
 import { describeStateMigration, legacyEnvWarning, migrateLegacyStateDir } from './legacy';
 import { errMsg, log } from './log';
 import { NameStore } from './model/names';
+import { OFFICE_POOL } from '../shared/names';
 import { Office } from './model/office';
 import { RoomAliases } from './model/room-aliases';
 import { projectRoomName, titleRoom } from './model/project-map';
@@ -147,6 +148,7 @@ const office = new Office({
   names,
   roomAlias: (path) => roomAliases.get(path) ?? projectRoomName(config.projectMap, path),
   titleRoom: (cwdRoom, title) => titleRoom(config.projectMap, config.projectTitles, cwdRoom, title),
+  ...(config.subNames === 'office' ? { subNamePool: OFFICE_POOL } : {}),
   roomTitles: config.roomTitles,
   version: config.version,
   // No modo dev o Vite serve o cliente direto do código-fonte: não há build para comparar.

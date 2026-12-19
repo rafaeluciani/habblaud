@@ -84,6 +84,8 @@ export interface ServerConfig {
   projectMap: ProjectRule[];
   /** HABBLAUD_PROJECT_TITLES: conversa de pasta sem projeto vai para a sala do projeto citado no título. */
   projectTitles: TitleRule[];
+  /** HABBLAUD_SUB_NAMES=office: subagentes com nomes da turma de The Office (senão, o nome vem do tipo ou do sorteio). */
+  subNames: 'office' | 'default';
   /** Habblaud World (server/world/): conta, personagem e, nas próximas fases, o prédio no mundo. */
   world: WorldConfig;
 }
@@ -355,6 +357,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     mirrorWarning: mirror.warning,
     projectMap: parseProjectMap(env.HABBLAUD_PROJECT_MAP),
     projectTitles: parseProjectTitles(env.HABBLAUD_PROJECT_TITLES),
+    subNames: env.HABBLAUD_SUB_NAMES?.trim().toLowerCase() === 'office' ? 'office' : 'default',
     world: parseWorldConfig(env, argv),
   };
 }

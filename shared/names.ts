@@ -30,18 +30,30 @@ export const NAME_POOL: readonly PersonName[] = Object.freeze(
   F.flatMap((f, i) => [{ name: f, look: 'f' as const }, ...(M[i] ? [{ name: M[i], look: 'm' as const }] : [])]),
 );
 
+// Turma do escritório da série The Office, para os subagentes (HABBLAUD_SUB_NAMES=office).
+const OFFICE_F = ['Pam', 'Angela', 'Kelly', 'Phyllis', 'Meredith', 'Erin', 'Jan', 'Holly', 'Karen', 'Nellie', 'Val', 'Cathy'];
+const OFFICE_M = [
+  'Michael', 'Dwight', 'Jim', 'Andy', 'Kevin', 'Oscar', 'Stanley', 'Ryan', 'Toby', 'Creed', 'Darryl', 'Gabe',
+  'Robert', 'Roy', 'Clark', 'Pete', 'Hank', 'Nate', 'Mose', 'Todd', 'David', 'Charles',
+];
+
+export const OFFICE_POOL: readonly PersonName[] = Object.freeze([
+  ...OFFICE_M.map((name) => ({ name, look: 'm' as const })),
+  ...OFFICE_F.map((name) => ({ name, look: 'f' as const })),
+]);
+
 /**
- * Escolhe um nome determinístico para `id`, evitando os já usados.
+ * Escolhe um nome determinístico para `id` em `pool`, evitando os já usados.
  * Se o pool esgotar, acrescenta um sufixo numérico ("Ana 2").
  */
-export function pickName(id: string, used: ReadonlySet<string>): PersonName {
-  const n = NAME_POOL.length;
+export function pickName(id: string, used: ReadonlySet<string>, pool: readonly PersonName[] = NAME_POOL): PersonName {
+  const n = pool.length;
   const start = hash32(id) % n;
   for (let i = 0; i < n; i++) {
-    const cand = NAME_POOL[(start + i) % n];
+    const cand = pool[(start + i) % n];
     if (!used.has(cand.name)) return cand;
   }
-  const base = NAME_POOL[start];
+  const base = pool[start];
   return { name: uniqueName(base.name, used), look: base.look };
 }
 
