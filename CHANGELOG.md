@@ -10,6 +10,20 @@ do meio (0.**3**.0).
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Escritório da agência (várias máquinas num painel).** Novo espelho de máquinas: cada Mac roda o **Mensageiro**
+  (`npm run mensageiro:install`) que envia transcripts, registro de sessões e uso do plano para um Habblaud central;
+  no servidor, `HABBLAUD_MIRROR_TOKENS=maquina:hash,...` liga as rotas `/api/mirror/*` (token por máquina, gerado
+  com `npm run escritorio:hash`). Cada máquina vira uma conta a mais, sem checagem de PID, e aparece "sem contato"
+  quando o Mensageiro para por mais de 10 min.
+- **Vários logins no painel remoto.** `HABBLAUD_REMOTE_USERS=usuario:hash,usuario:hash` (o par
+  `HABBLAUD_REMOTE_USER`/`_PASSWORD_HASH` continua valendo). O cookie de sessão passa a `v2.<usuário>...`: sessões
+  antigas pedem login de novo uma vez; trocar a senha de alguém derruba só as sessões dessa pessoa.
+- **Salas com nome de projeto.** `HABBLAUD_PROJECT_MAP="Ultrafit=ecom-*,ultrafit*;Resulta=resulta*"` nomeia a sala
+  "Projeto · pasta" quando ninguém a renomeou.
+- Pasta `deploy/escritorio/` (instalador para Ubuntu com Caddy + systemd) e `docs/escritorio/`.
+
 ## [1.0.11] - 2026-12-16
 
 ### Adicionado

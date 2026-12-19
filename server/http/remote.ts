@@ -8,6 +8,7 @@
 // Configuração (escrita por `npm run remote:setup`, scripts/remote-setup.ts):
 //   HABBLAUD_REMOTE_USER + HABBLAUD_REMOTE_PASSWORD_HASH  ligam a porta (o hash é scrypt, ver remote/password.ts;
 //                                                         senha em texto puro não é aceita)
+//   HABBLAUD_REMOTE_USERS   vários logins: "usuario:hash,usuario:hash" (ver parseRemoteUsers abaixo)
 //   HABBLAUD_REMOTE_ALLOW   o que a sessão remota pode fazer além de ver: permissions, messages, terminal ("none" = só
 //                           ver). Padrão: permissions.
 //   HABBLAUD_REMOTE_TLS_DIR pasta com server.key, server.crt (e ca.crt, servido em /remote/ca.crt). Padrão:
