@@ -33,6 +33,7 @@ import { hash32 } from '../../shared/hash';
 import { nameFromType, uniqueName } from '../../shared/names';
 import { applyPermission } from '../permissions/registry';
 import type { NameStore, StoredCharacter } from './names';
+import { PROJECT_ROOM_PREFIX } from './project-map';
 import { ROOM_NAME_MAX } from './room-aliases';
 import { normalizeCwd, roomDisplayNames, SlotAllocator } from './rooms';
 import { tr } from '../../shared/i18n';
@@ -62,6 +63,11 @@ export interface OfficeDeps {
   roomAlias?: (path: string) => string | undefined;
   /** Nomeia a sala com o título da sessão do agente principal quando não há apelido (HABBLAUD_ROOM_TITLES). */
   roomTitles?: boolean;
+  /**
+   * Sala de projeto pelo título da conversa (HABBLAUD_PROJECT_TITLES, model/project-map.ts titleRoom): recebe a sala
+   * da pasta e o título; undefined = fica na sala da pasta.
+   */
+  titleRoom?: (cwdRoom: string, title: string | undefined) => string | undefined;
   version: string;
   /** Build do cliente servido (ver OfficeSnapshot.meta.build); ausente no modo dev e nos testes. */
   build?: () => string | undefined;
@@ -153,6 +159,8 @@ interface AgentRecord {
   synthWait?: { id: string; prev?: Activity };
   /** Balão "Esperando o shell" sintetizado neste episódio do status 'shell' (e a atividade que ele cobriu). */
   shellWait?: { id: string; prev?: Activity };
+  /** Sala da pasta (cwd) do principal, quando a sala dele vem da pasta (e não de quem o lançou): base do titleRoom. */
+  cwdRoom?: string;
 }
 
 /** O que terminou (para a atividade 'ShellDone' e o aviso). */
@@ -344,7 +352,8 @@ export class Office {
       this.setStatus(p.id, p.status, p.waitingFor);
       return;
     }
-    const roomId = this.launcherRoom(p.launchedBy) ?? normalizeCwd(p.cwd);
+    const fromLauncher = this.launcherRoom(p.launchedBy);
+    const roomId = fromLauncher ?? normalizeCwd(p.cwd);
     this.ensureRoom(roomId, now);
     const chosen = this.roomCharacter(roomId, p.id, p.sessionId);
     // A mesma sessão retomada noutro processo (ex.: "Assumir aqui") mantém o nome, mesmo com o processo antigo
@@ -381,6 +390,7 @@ export class Office {
     }
     if (p.status === 'waiting') info.waitingFor = p.waitingFor ?? tr('responder no terminal');
     const rec: AgentRecord = { info, history: [] };
+    if (fromLauncher === undefined) rec.cwdRoom = roomId;
     if (p.status === 'working') rec.turnStart = now;
     this.agents.set(p.id, rec);
     const acc = this.deps.accountName(p.account);
@@ -393,13 +403,19 @@ export class Office {
    * cwd novo, e a sala antiga some se ficou vazia.
    */
   moveMain(id: string, cwd: string): void {
-    this.moveToRoom(id, normalizeCwd(cwd));
+    const rec = this.agents.get(id);
+    const cwdRoom = normalizeCwd(cwd);
+    if (rec) rec.cwdRoom = cwdRoom;
+    this.moveToRoom(id, (rec && this.deps.titleRoom?.(cwdRoom, rec.info.title)) ?? cwdRoom);
   }
 
   /** O principal já no escritório soube quem o lançou: vai para a sala dessa sessão, se ela estiver aqui. */
   joinLauncher(id: string, launchedBy: string): void {
     const roomId = this.launcherRoom(launchedBy);
-    if (roomId) this.moveToRoom(id, roomId);
+    if (!roomId) return;
+    const rec = this.agents.get(id);
+    if (rec) delete rec.cwdRoom;
+    this.moveToRoom(id, roomId);
   }
 
   /** Sala da sessão `sessionId` (um principal presente), se houver. */
@@ -756,6 +772,9 @@ export class Office {
     if (info.kind === 'main') {
       set('title', t.title);
       if (changed && this.deps.roomTitles) this.recomputeRoomNames();
+      if (changed && rec.cwdRoom !== undefined && this.deps.titleRoom) {
+        this.moveToRoom(id, this.deps.titleRoom(rec.cwdRoom, info.title) ?? rec.cwdRoom);
+      }
     } else if (t.subagentRole !== undefined) {
       set('role', t.subagentRole);
     }
@@ -1172,7 +1191,10 @@ export class Office {
     for (const r of this.demoSnap?.rooms ?? []) paths.set(r.id, r.path);
     this.roomNames = roomDisplayNames(paths);
     for (const [id, path] of paths) {
-      const alias = this.deps.roomAlias?.(path) ?? (this.deps.roomTitles ? this.sessionRoomTitle(id) : undefined);
+      const alias =
+        this.deps.roomAlias?.(path) ??
+        (path.startsWith(PROJECT_ROOM_PREFIX) ? path.slice(PROJECT_ROOM_PREFIX.length) : undefined) ??
+        (this.deps.roomTitles ? this.sessionRoomTitle(id) : undefined);
       if (alias) this.roomNames.set(id, alias);
     }
   }

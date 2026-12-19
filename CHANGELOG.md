@@ -22,6 +22,9 @@ do meio (0.**3**.0).
   antigas pedem login de novo uma vez; trocar a senha de alguém derruba só as sessões dessa pessoa.
 - **Salas com nome de projeto.** `HABBLAUD_PROJECT_MAP="Ultrafit=ecom-*,ultrafit*;Resulta=resulta*"` nomeia a sala
   "Projeto · pasta" quando ninguém a renomeou.
+- **Sala de projeto pelo título.** `HABBLAUD_PROJECT_TITLES="Ultrafit=ultrafit,bodysculpt;Resulta=resulta"`: a
+  conversa aberta numa pasta que nenhum projeto reconhece (a pasta de usuário, por exemplo) vai para a sala do projeto
+  citado no título dela, se for um só, com os subagentes. A sala junta as conversas de todas as máquinas.
 - Pasta `deploy/escritorio/` (instalador para Ubuntu com Caddy + systemd) e `docs/escritorio/`.
 - **Agir de longe.** Pela porta remota, uma máquina com token (o Mensageiro) usa as rotas dos hooks (`/api/permissions`,
   `/api/mod/inbox`, `/api/mod/summary`); o Mensageiro abre `127.0.0.1:4747` no Mac e repassa só essas rotas. Quem está

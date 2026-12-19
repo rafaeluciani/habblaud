@@ -24,7 +24,7 @@ import { errMsg, log } from './log';
 import { NameStore } from './model/names';
 import { Office } from './model/office';
 import { RoomAliases } from './model/room-aliases';
-import { projectRoomName } from './model/project-map';
+import { projectRoomName, titleRoom } from './model/project-map';
 import { createMirrorRoutes, isMachinePath } from './mirror/http';
 import { MirrorStore } from './mirror/store';
 import { MachineAuth } from './mirror/tokens';
@@ -146,6 +146,7 @@ const accounts = new AccountsService({
 const office = new Office({
   names,
   roomAlias: (path) => roomAliases.get(path) ?? projectRoomName(config.projectMap, path),
+  titleRoom: (cwdRoom, title) => titleRoom(config.projectMap, config.projectTitles, cwdRoom, title),
   roomTitles: config.roomTitles,
   version: config.version,
   // No modo dev o Vite serve o cliente direto do código-fonte: não há build para comparar.

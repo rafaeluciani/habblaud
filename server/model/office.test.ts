@@ -5,6 +5,7 @@ import { setQuiet } from '../log';
 import { subagentTypeOf } from '../sources/subagents';
 import { NameStore } from './names';
 import { Office } from './office';
+import { parseProjectMap, parseProjectTitles, titleRoom } from './project-map';
 
 setQuiet(true);
 
@@ -65,6 +66,68 @@ describe('sala de quem lançou (launchedBy)', () => {
     expect(rooms()).toEqual(['/p/a']);
     office.joinLauncher('acc:2', 'nao-esta-aqui');
     expect(office.get('acc:2')!.roomId).toBe('/p/a');
+  });
+});
+
+describe('sala de projeto pelo título (HABBLAUD_PROJECT_TITLES)', () => {
+  const FOLDERS = parseProjectMap('Resulta=resulta*');
+  const TITLES = parseProjectTitles('Ultrafit=ultrafit;Resulta=resulta;Waters Edge=waters edge');
+  function titleOffice() {
+    const office = new Office({
+      names: new NameStore(null),
+      version: 't',
+      startedAt: 1_000_000,
+      accounts: () => [],
+      sources: () => [],
+      accountName: () => undefined,
+      now: () => 1_000_000,
+      titleRoom: (cwdRoom, title) => titleRoom(FOLDERS, TITLES, cwdRoom, title),
+    });
+    const add = (n: number, cwd: string, launchedBy?: string) =>
+      office.addMain({ id: `acc:${n}`, account: 'acc', sessionId: `s${n}`, cwd, role: 'x', startedAt: 1_000_000, status: 'working', ...(launchedBy ? { launchedBy } : {}) });
+    const title = (n: number, t: string | undefined) =>
+      office.applyTranscript(`acc:${n}`, { title: t, tasks: [], stats: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0, toolCalls: 0 } as never });
+    const rooms = () => office.commit().snapshot.rooms.map((r) => `${r.id}=${r.name}`).sort();
+    return { office, add, title, rooms };
+  }
+
+  it('PTR-01 conversa da pasta de usuário vai para a sala do projeto do título, com os subagentes, e as máquinas se juntam', () => {
+    const { office, add, title, rooms } = titleOffice();
+    add(1, '/Users/rafinhadj');
+    office.addSub({ id: 'acc:1:sub', parentId: 'acc:1', sessionId: 's1', role: 'Subagente', background: false, startedAt: 1_000_000 });
+    add(2, '/Users/gabriel');
+    title(1, 'Campanha Waters Edge');
+    title(2, 'Anúncios do Waters Edge');
+    expect(office.get('acc:1')!.roomId).toBe('projeto:Waters Edge');
+    expect(office.get('acc:1:sub')!.roomId).toBe('projeto:Waters Edge');
+    expect(office.get('acc:2')!.roomId).toBe('projeto:Waters Edge');
+    expect(rooms()).toEqual(['projeto:Waters Edge=Waters Edge']);
+  });
+
+  it('PTR-02 título sem projeto ou com vários fica na pasta; pasta de projeto não muda; título novo troca de sala', () => {
+    const { office, add, title } = titleOffice();
+    add(1, '/Users/rafinhadj');
+    add(2, '/Users/rafinhadj/resulta-app');
+    title(1, 'Ultrafit e Resulta');
+    title(2, 'Ultrafit');
+    expect(office.get('acc:1')!.roomId).toBe('/Users/rafinhadj');
+    expect(office.get('acc:2')!.roomId).toBe('/Users/rafinhadj/resulta-app');
+    title(1, 'Estoque Ultrafit');
+    expect(office.get('acc:1')!.roomId).toBe('projeto:Ultrafit');
+    title(1, 'Viagem');
+    expect(office.get('acc:1')!.roomId).toBe('/Users/rafinhadj');
+  });
+
+  it('PTR-03 quem entrou pela sala de quem o lançou não muda pelo título; moveMain respeita o título', () => {
+    const { office, add, title } = titleOffice();
+    add(1, '/p/a');
+    add(2, '/tmp/copia', 's1');
+    title(2, 'Ultrafit');
+    expect(office.get('acc:2')!.roomId).toBe('/p/a');
+    add(3, '/Users/rafinhadj');
+    title(3, 'Ultrafit');
+    office.moveMain('acc:3', '/Users/rafinhadj/outra');
+    expect(office.get('acc:3')!.roomId).toBe('projeto:Ultrafit');
   });
 });
 

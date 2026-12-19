@@ -8,7 +8,7 @@ import { discoverObservedClaudeDirs } from './accounts/detect';
 import { parseAllowedHosts } from './http/guard';
 import { parseRemoteConfig, type RemoteConfig } from './http/remote';
 import { parseMirrorConfig, type MirrorConfig } from './mirror/config';
-import { parseProjectMap, type ProjectRule } from './model/project-map';
+import { parseProjectMap, parseProjectTitles, type ProjectRule, type TitleRule } from './model/project-map';
 import { parseGithubRepo } from './updates/checker';
 import { tr } from '../shared/i18n';
 
@@ -82,6 +82,8 @@ export interface ServerConfig {
   mirrorWarning?: string;
   /** HABBLAUD_PROJECT_MAP: salas nomeadas "Projeto · pasta" (server/model/project-map.ts). */
   projectMap: ProjectRule[];
+  /** HABBLAUD_PROJECT_TITLES: conversa de pasta sem projeto vai para a sala do projeto citado no título. */
+  projectTitles: TitleRule[];
   /** Habblaud World (server/world/): conta, personagem e, nas próximas fases, o prédio no mundo. */
   world: WorldConfig;
 }
@@ -352,6 +354,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     mirror: mirror.config,
     mirrorWarning: mirror.warning,
     projectMap: parseProjectMap(env.HABBLAUD_PROJECT_MAP),
+    projectTitles: parseProjectTitles(env.HABBLAUD_PROJECT_TITLES),
     world: parseWorldConfig(env, argv),
   };
 }
