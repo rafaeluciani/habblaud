@@ -61,6 +61,8 @@ export interface OfficeDeps {
   names: NameStore;
   /** Pool de nomes só dos subagentes (HABBLAUD_SUB_NAMES): com ele, o nome não vem do tipo do subagente. */
   subNamePool?: readonly PersonName[];
+  /** Pool de nomes dos agentes principais (HABBLAUD_NAMES): sem ele, vale o sorteio de sempre. */
+  mainNamePool?: readonly PersonName[];
   /** Nome escolhido pelo usuário para a sala da pasta (model/room-aliases.ts), se houver. */
   roomAlias?: (path: string) => string | undefined;
   /** Nomeia a sala com o título da sessão do agente principal quando não há apelido (HABBLAUD_ROOM_TITLES). */
@@ -365,7 +367,7 @@ export class Office {
     const chosen = this.roomCharacter(roomId, p.id, p.sessionId);
     // A mesma sessão retomada noutro processo (ex.: "Assumir aqui") mantém o nome, mesmo com o processo antigo
     // ainda saindo do escritório.
-    const person = chosen ?? this.deps.names.assign(p.sessionId, this.takenNames(undefined, p.sessionId));
+    const person = chosen ?? this.deps.names.assign(p.sessionId, this.takenNames(undefined, p.sessionId), this.deps.mainNamePool);
     // A aparência também é da sessão (e não do processo): reaberta com --resume, a conversa volta com o mesmo visual.
     const saved = chosen ? undefined : this.deps.names.appearance(p.sessionId);
     const info: AgentInfo = {
@@ -993,7 +995,7 @@ export class Office {
     if (info.custom) {
       // O personagem salvo também ficou na sessão: esquece para o sorteio valer de novo.
       this.deps.names.forget(info.sessionId);
-      const person = this.deps.names.assign(info.sessionId, this.takenNames(id));
+      const person = this.deps.names.assign(info.sessionId, this.takenNames(id), this.deps.mainNamePool);
       info.name = person.name;
       info.look = person.look;
       info.seed = hash32(id);

@@ -151,6 +151,7 @@ const office = new Office({
   titleRoom: (cwdRoom, title) => titleRoom(config.projectMap, config.projectTitles, cwdRoom, title),
   fixedRooms: config.projectTitles.map((r) => `${PROJECT_ROOM_PREFIX}${r.name}`),
   ...(config.subNames === 'office' ? { subNamePool: OFFICE_POOL } : {}),
+  ...(config.mainNames === 'office' ? { mainNamePool: OFFICE_POOL } : {}),
   roomTitles: config.roomTitles,
   version: config.version,
   // No modo dev o Vite serve o cliente direto do código-fonte: não há build para comparar.

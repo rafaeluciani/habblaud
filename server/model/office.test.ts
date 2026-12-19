@@ -238,6 +238,27 @@ describe('nomes de The Office para subagentes (HABBLAUD_SUB_NAMES=office)', () =
     addSub('s1:c');
     expect(inOffice(office.get('s1:c')!.name)).toBe(true);
   });
+
+  it('OFN-03: com mainNamePool, o principal também vira da turma (inclusive quem já tinha nome brasileiro guardado)', () => {
+    const names = new NameStore(null);
+    names.remember('s9', { name: 'Ana', look: 'f' });
+    const office = new Office({
+      names,
+      subNamePool: OFFICE_POOL,
+      mainNamePool: OFFICE_POOL,
+      version: 't',
+      startedAt: 1_000_000,
+      accounts: () => [],
+      sources: () => [],
+      accountName: () => 'Conta C',
+      now: () => 1_000_000,
+    });
+    office.addMain({ id: 'acc:9', account: 'acc', sessionId: 's9', cwd: '/p/a', role: 'x', startedAt: 1_000_000, status: 'working' });
+    office.addMain({ id: 'acc:8', account: 'acc', sessionId: 's8', cwd: '/p/b', role: 'x', startedAt: 1_000_000, status: 'working' });
+    expect(inOffice(office.get('acc:9')!.name)).toBe(true);
+    expect(inOffice(office.get('acc:8')!.name)).toBe(true);
+    expect(office.get('acc:9')!.name).not.toBe(office.get('acc:8')!.name);
+  });
 });
 
 describe('salas fixas dos projetos (fixedRooms)', () => {

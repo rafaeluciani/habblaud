@@ -86,6 +86,8 @@ export interface ServerConfig {
   projectTitles: TitleRule[];
   /** HABBLAUD_SUB_NAMES=office: subagentes com nomes da turma de The Office (senão, o nome vem do tipo ou do sorteio). */
   subNames: 'office' | 'default';
+  /** HABBLAUD_NAMES=office: agentes principais também com nomes de The Office (senão, nomes brasileiros sorteados). */
+  mainNames: 'office' | 'default';
   /** Habblaud World (server/world/): conta, personagem e, nas próximas fases, o prédio no mundo. */
   world: WorldConfig;
 }
@@ -358,6 +360,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     projectMap: parseProjectMap(env.HABBLAUD_PROJECT_MAP),
     projectTitles: parseProjectTitles(env.HABBLAUD_PROJECT_TITLES),
     subNames: env.HABBLAUD_SUB_NAMES?.trim().toLowerCase() === 'office' ? 'office' : 'default',
+    mainNames: env.HABBLAUD_NAMES?.trim().toLowerCase() === 'office' ? 'office' : 'default',
     world: parseWorldConfig(env, argv),
   };
 }
