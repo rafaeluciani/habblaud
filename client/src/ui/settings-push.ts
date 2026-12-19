@@ -4,7 +4,7 @@
 // o motivo, e abaixo uma linha técnica com o primeiro passo que falhou. Esconder a seção em silêncio custou uma
 // tentativa inteira no iPhone a 2026-10-29, porque "não aparece nada" não distingue um Safari sem Push API de uma
 // sessão expirada no servidor.
-import { PushClient, type PushState } from '../push';
+import { announcePushChanged, PUSH_CHANGED, PushClient, type PushState } from '../push';
 import { describePushDiagnosis, pushBlocker, type PushDiagnosis } from '../push/diagnose';
 import type { UiContext } from './context';
 import { h, setAttr, setHidden, setText } from './dom';
@@ -52,6 +52,8 @@ export class PushSettingsGroup {
       this.typeList,
       h('div', { class: 'ui-set' }, h('div', { class: 'ui-set__text' }, h('span', { class: 'ui-set__hint', text: tr('Manda uma notificação agora, só para este aparelho.') })), this.testBtn),
     );
+    // Ligado pelo cartão do celular (ui/push-card.ts): relê para o botão e os interruptores mostrarem o certo.
+    if (typeof window !== 'undefined') window.addEventListener(PUSH_CHANGED, () => void (this.busy ? undefined : this.load()));
   }
 
   /**
@@ -132,6 +134,7 @@ export class PushSettingsGroup {
       // Rediagnostica depois da tentativa: se a permissão foi recusada ou o registo falhou, a linha passa a dizê-lo.
       this.diag = await this.push.diagnose();
       this.render();
+      announcePushChanged();
     }
   }
 

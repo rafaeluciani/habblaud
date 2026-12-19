@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasDeepLink, initialPanels, installHintText, isIos, showInstallHint } from './mobile';
+import { hasDeepLink, initialPanels, installHintText, isIos, pushCardMode, pushCardText, showInstallHint } from './mobile';
 
 describe('initialPanels', () => {
   it('celular: a lista de agentes abre direto e o feed fica fechado, mesmo com a preferência fechada', () => {
@@ -45,5 +45,37 @@ describe('aviso de adicionar à tela inicial', () => {
   it('texto do iPhone fala do botão Compartilhar; o dos outros, do menu do navegador', () => {
     expect(installHintText(true)).toMatch(/Compartilhar/);
     expect(installHintText(false)).toMatch(/menu do navegador/);
+  });
+});
+
+describe('cartão "Ativar avisos neste celular"', () => {
+  const base = { narrow: true, dismissed: false, available: true, supported: true, standalone: true, ios: true, state: 'off' as const, justEnabled: false };
+
+  it('app da tela de início com avisos desligados: oferece o botão', () => {
+    expect(pushCardMode(base)).toBe('offer');
+    expect(pushCardMode({ ...base, ios: false, standalone: false })).toBe('offer');
+    expect(pushCardText('offer')).toMatch(/aviso quando alguém precisar de você/);
+  });
+
+  it('iPhone no navegador: explica que só funciona depois de adicionar à Tela de Início', () => {
+    expect(pushCardMode({ ...base, standalone: false, supported: false, state: 'unsupported' })).toBe('install-first');
+    expect(pushCardText('install-first')).toMatch(/Tela de Início/);
+  });
+
+  it('ligado agora pelo cartão: confirma (e oferece o teste); ligado de antes: some', () => {
+    expect(pushCardMode({ ...base, state: 'on', justEnabled: true })).toBe('on');
+    expect(pushCardMode({ ...base, state: 'on' })).toBe('hidden');
+  });
+
+  it('permissão recusada: diz onde liberar', () => {
+    expect(pushCardMode({ ...base, state: 'denied' })).toBe('denied');
+    expect(pushCardText('denied')).toMatch(/ajustes/);
+  });
+
+  it('some no computador, fechado, sem avisos no servidor ou em navegador sem como ligar', () => {
+    expect(pushCardMode({ ...base, narrow: false })).toBe('hidden');
+    expect(pushCardMode({ ...base, dismissed: true })).toBe('hidden');
+    expect(pushCardMode({ ...base, available: false })).toBe('hidden');
+    expect(pushCardMode({ ...base, ios: false, supported: false, state: 'unsupported' })).toBe('hidden');
   });
 });

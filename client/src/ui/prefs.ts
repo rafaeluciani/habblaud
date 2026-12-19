@@ -41,6 +41,8 @@ export interface UiPrefs {
   worldVisitNotify: boolean;
   /** Aviso "abra como app" (adicionar à tela inicial) fechado no celular: não volta mais. */
   installHintDismissed: boolean;
+  /** Cartão "Ativar avisos neste celular" fechado: não volta mais (as Configurações continuam com o botão). */
+  pushHintDismissed: boolean;
 }
 
 export const DEFAULT_PREFS: UiPrefs = {
@@ -64,6 +66,7 @@ export const DEFAULT_PREFS: UiPrefs = {
   dismissedAgents: [],
   worldVisitNotify: true,
   installHintDismissed: false,
+  pushHintDismissed: false,
 };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -98,6 +101,7 @@ export function sanitizePrefs(raw: unknown): UiPrefs {
     dismissedAgents: dismissals(o.dismissedAgents),
     worldVisitNotify: bool(o.worldVisitNotify, d.worldVisitNotify),
     installHintDismissed: bool(o.installHintDismissed, d.installHintDismissed),
+    pushHintDismissed: bool(o.pushHintDismissed, d.pushHintDismissed),
   };
 }
 

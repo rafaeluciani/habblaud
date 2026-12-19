@@ -4035,4 +4035,12 @@ export const ES: Readonly<Record<string, string>> = {
   "Uso perto do limite": "Uso cerca del límite",
   "Resumo do dia às 18h": "Resumen del día a las 18 h",
   "Resumo do dia: não foi possível gravar {0} ({1})": "Resumen del día: no se pudo guardar {0} ({1})",
+  "Ativar avisos neste celular": "Activar avisos en este celular",
+  "Avisos ligados neste celular.": "Avisos activados en este celular.",
+  "Avisos neste celular": "Avisos en este celular",
+  "No iPhone, os avisos só funcionam depois de adicionar o RAFAGA à Tela de Início. Abra pelo ícone e ative aqui.": "En iPhone, los avisos solo funcionan después de agregar RAFAGA a la pantalla de inicio. Ábrelo desde el ícono y actívalos aquí.",
+  "Fechar este aviso (os avisos continuam em Configurações)": "Cerrar este aviso (los avisos siguen en Configuración)",
+  "Mandar um aviso de teste": "Enviar un aviso de prueba",
+  "Os avisos estão bloqueados: libere as notificações do RAFAGA nos ajustes do celular.": "Los avisos están bloqueados: permite las notificaciones de RAFAGA en los ajustes del celular.",
+  "Receba um aviso quando alguém precisar de você, mesmo com o RAFAGA fechado.": "Recibe un aviso cuando alguien te necesite, incluso con RAFAGA cerrado.",
 };

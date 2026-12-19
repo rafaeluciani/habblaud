@@ -42,6 +42,11 @@ describe('preferências', () => {
     expect(sanitizePrefs({ installHintDismissed: true }).installHintDismissed).toBe(true);
     expect(sanitizePrefs({ installHintDismissed: 'sim' }).installHintDismissed).toBe(false);
   });
+  it('cartão de ativar avisos no celular: aparece por padrão e, fechado, continua fechado', () => {
+    expect(DEFAULT_PREFS.pushHintDismissed).toBe(false);
+    expect(sanitizePrefs({ pushHintDismissed: true }).pushHintDismissed).toBe(true);
+    expect(sanitizePrefs({ pushHintDismissed: 1 }).pushHintDismissed).toBe(false);
+  });
   it('contexto usado: ligado por padrão, desligável', () => {
     expect(DEFAULT_PREFS.contextUsage).toBe(true);
     expect(sanitizePrefs({}).contextUsage).toBe(true);

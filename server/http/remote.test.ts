@@ -300,6 +300,7 @@ interface Harness {
   permissionCalls: string[];
   ptyCalls: string[];
   worldCalls: string[];
+  pushCalls: string[];
   spawn: SpawnService;
   close: () => Promise<void>;
 }
@@ -333,6 +334,7 @@ async function start(allow: RemoteFeature[] = ['permissions'], opts: { trustProx
   const permissionCalls: string[] = [];
   const ptyCalls: string[] = [];
   const worldCalls: string[] = [];
+  const pushCalls: string[] = [];
   const spawn = new SpawnService();
   const api = createApiHandler({
     office,
@@ -363,6 +365,12 @@ async function start(allow: RemoteFeature[] = ['permissions'], opts: { trustProx
       req.resume();
       worldCalls.push(`${req.method} ${url.pathname}`);
       sendJson(res, 200, { ok: true });
+    },
+    push: (req, res, url, allowed) => {
+      req.resume();
+      pushCalls.push(`${allowed ? 'liberado' : 'barrado'} ${req.method} ${url.pathname}`);
+      sendJson(res, allowed ? 200 : 403, { ok: allowed });
+      return true;
     },
   });
   const guard = createRequestGuard();
@@ -404,6 +412,7 @@ async function start(allow: RemoteFeature[] = ['permissions'], opts: { trustProx
     permissionCalls,
     ptyCalls,
     worldCalls,
+    pushCalls,
     spawn,
     close,
   };
@@ -612,6 +621,19 @@ describe('porta remota', () => {
     const page = await request(h.remoteBase, '/', { headers: { Cookie: cookie } });
     expect(page.status).toBe(200);
     expect((await request(h.remoteBase, '/login', { headers: { Cookie: cookie } })).headers.location).toBe('/');
+  });
+
+  it('avisos no celular: sem login 401; logado, as rotas /api/push valem pela porta remota e o sw.js é servido', async () => {
+    const h = await start();
+    expect((await request(h.remoteBase, '/api/push/status')).status).toBe(401);
+    expect((await request(h.remoteBase, '/api/push/subscribe', { method: 'POST', body: {} })).status).toBe(401);
+    expect(h.pushCalls).toEqual([]);
+    const cookie = await login(h.remoteBase);
+    expect((await request(h.remoteBase, '/api/push/status', { headers: { Cookie: cookie } })).status).toBe(200);
+    expect((await request(h.remoteBase, '/api/push/test', { method: 'POST', headers: { Cookie: cookie }, body: {} })).status).toBe(200);
+    expect(h.pushCalls).toEqual(['liberado GET /api/push/status', 'liberado POST /api/push/test']);
+    // O service worker só é entregue depois do login (o registro acontece já dentro do painel).
+    expect((await request(h.remoteBase, '/sw.js', { headers: { Cookie: cookie } })).status).toBe(200);
   });
 
   it('logado: aprova permissões (o padrão) e o health diz o que vale nesta porta', async () => {

@@ -12,6 +12,12 @@ do meio (0.**3**.0).
 
 ### Adicionado
 
+- **Cartão "Avisos neste celular"**: no celular, o topo da lista tem um botão "Ativar avisos neste celular" que liga
+  os avisos com um toque e, depois, oferece "Mandar um aviso de teste". No iPhone aberto pelo navegador, o cartão
+  explica que os avisos só funcionam depois de adicionar o RAFAGA à Tela de Início. Fechado, não volta (o botão
+  continua em Configurações).
+- **Servidor do escritório**: o exemplo de configuração ganhou a linha `HABBLAUD_PUSH_CONTACT` (o contato que vai junto
+  de cada aviso; sem ela o serviço de avisos da Apple pode recusar o envio).
 - **Avisos novos no celular**: "Uso perto do limite" (a conta passou de 80% e de 95% do limite das 5 horas ou da
   semana, um aviso por vez em cada janela), "Terminou um trabalho longo" (um agente que trabalhou 5 minutos ou mais
   parou, com o nome dele e do projeto) e "Resumo do dia às 18h" (por projeto, quantas conversas trabalharam hoje e

@@ -16,6 +16,17 @@ export interface PushStatus {
   testReadyIn?: number;
 }
 
+/**
+ * Evento da janela quando os avisos deste aparelho mudam (ligados ou desligados pelo cartão do celular ou pelas
+ * Configurações): o outro lado relê o estado em vez de mostrar o botão errado.
+ */
+export const PUSH_CHANGED = 'habblaud-push-changed';
+
+/** Avisa o resto da página que os avisos deste aparelho mudaram. */
+export function announcePushChanged(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PUSH_CHANGED));
+}
+
 /** Mensagem do service worker a pedir à página que vá a um caminho (toque na notificação com a app já aberta). */
 export const OPEN_MESSAGE = 'habblaud-push-open';
 

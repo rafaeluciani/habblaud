@@ -12325,6 +12325,28 @@ html.is-replay #world {
   flex: none;
 }
 
+/* Cartão "Ativar avisos neste celular" (ui/push-card.ts): mesmo desenho do aviso de instalar, com botões. */
+.ui-pushcard__title {
+  display: block;
+  margin: 0 0 2px;
+  font-weight: 650;
+}
+
+.ui-pushcard__text {
+  display: block;
+}
+
+.ui-pushcard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ui-pushcard__actions:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
 /* Botões rápidos da caixa de mensagem: um toque manda (no celular, quebram em linhas sem cortar). */
 .ui-msg__quick {
   display: flex;

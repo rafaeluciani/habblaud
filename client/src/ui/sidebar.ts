@@ -12,6 +12,7 @@ import { plural, shortPath } from './format';
 import { ICONS } from './icons';
 import { groupRooms, needsYouAgents, roomPathHint, subLevels, type AgentNode, type RoomGroup } from './model';
 import { installHintText, isIos, showInstallHint } from './mobile';
+import { PushCard } from './push-card';
 import { focusPermission } from './permission';
 import { officeIsEmpty } from './overlays';
 import { createAgentRow, updateAgentRow } from './rows';
@@ -74,6 +75,8 @@ export class Sidebar implements UiComponent {
   private needsList: KeyedList<AgentInfo>;
   /** Aviso "abra como app" no celular (ui/mobile.ts). */
   private install: HTMLElement;
+  /** Cartão "Ativar avisos neste celular" (ui/push-card.ts). */
+  private pushCard: PushCard;
   /** A página já está aberta como app (tela inicial). */
   private standalone: boolean;
   /** Agente destacado no mapa pelo mouse em cima do cartão. */
@@ -148,7 +151,9 @@ export class Sidebar implements UiComponent {
       h('span', { class: 'ui-install__text', text: installHintText(isIos(nav?.userAgent ?? '', nav?.maxTouchPoints ?? 0)) }),
       iconButton(ICONS.close, tr('Fechar este aviso (não aparece mais)'), () => ctx.updatePrefs({ installHintDismissed: true }), 'ui-icon-btn--sm ui-install__x'),
     );
-    this.scroller.append(this.install, this.needs);
+    const ios = isIos(nav?.userAgent ?? '', nav?.maxTouchPoints ?? 0);
+    this.pushCard = new PushCard(ctx, { ios, standalone: this.standalone });
+    this.scroller.append(this.install, this.pushCard.el, this.needs);
     // Mouse num cartão: o personagem fica destacado no mapa (como se o mouse estivesse em cima dele).
     this.scroller.addEventListener('pointerover', (e) => {
       if (e.pointerType !== 'mouse') return;
@@ -224,6 +229,7 @@ export class Sidebar implements UiComponent {
     this.rooms.sync(groups);
 
     setHidden(this.install, !showInstallHint({ narrow: this.ctx.isNarrow(), standalone: this.standalone, dismissed: this.ctx.prefs.installHintDismissed }));
+    this.pushCard.render();
     this.renderNeeds(hidden);
     this.renderDismissed();
     const filtering = this.query.trim().length > 0 || hidden.size > 0;
