@@ -116,6 +116,23 @@ describe('LongWorkAlerts', () => {
     expect(a).toEqual([{ title: 'Ana (Resulta) terminou', url: '/?app=1&agent=rafael%3A1', key: 'rafael:1' }]);
   });
 
+  it('trabalho que parou há mais de 10 min (passou por offline) não avisa atrasado', () => {
+    const w = new LongWorkAlerts();
+    w.check(snap(agent('working', T0)), T0);
+    w.check(snap(agent('offline', T0 + 10 * 60_000)), T0 + 10 * 60_000);
+    expect(w.check(snap(agent('idle', T0 + 3 * H)), T0 + 3 * H)).toEqual([]);
+    // E o relógio zerou: um trabalho curto depois não herda os 10 min antigos.
+    w.check(snap(agent('working', T0 + 4 * H)), T0 + 4 * H);
+    expect(w.check(snap(agent('idle', T0 + 4 * H + 60_000)), T0 + 4 * H + 60_000)).toEqual([]);
+  });
+
+  it('offline rápido (menos de 10 min) e volta ocioso ainda avisa', () => {
+    const w = new LongWorkAlerts();
+    w.check(snap(agent('working', T0)), T0);
+    w.check(snap(agent('offline', T0 + 10 * 60_000)), T0 + 10 * 60_000);
+    expect(w.check(snap(agent('idle', T0 + 15 * 60_000)), T0 + 15 * 60_000)).toHaveLength(1);
+  });
+
   it('menos de 5 min não avisa', () => {
     const w = new LongWorkAlerts();
     w.check(snap(agent('idle', T0)), T0);

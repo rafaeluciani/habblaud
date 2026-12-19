@@ -104,12 +104,19 @@ function usageNotice(acc: AccountInfo, win: UsageWindowId, util: number, key: st
 
 /** Trabalho seguido que merece aviso quando termina. */
 export const LONG_WORK_MS = 5 * 60_000;
+/**
+ * "Terminou" atrasado não sai: se o trabalho parou há mais que isto (ex.: o Mac saiu do ar no meio, o agente ficou
+ * `offline` e só horas depois voltou como ocioso), o aviso já não diz nada de útil.
+ */
+export const LONG_WORK_LATE_MS = 10 * 60_000;
 
 interface WorkMark {
   status: AgentInfo['status'];
   since: number;
   /** Tempo trabalhando (working + shell) desde a última vez que ficou ocioso. */
   activeMs: number;
+  /** Quando o agente saiu de working/shell pela última vez (o fim de fato do trabalho). */
+  activeEnd?: number;
 }
 
 const ACTIVE = new Set<AgentInfo['status']>(['working', 'shell']);
@@ -137,9 +144,12 @@ export class LongWorkAlerts {
       }
       if (mark.status === a.status) continue;
       const at = Math.min(now, Math.max(mark.since, a.statusSince || now));
-      if (ACTIVE.has(mark.status)) mark.activeMs += at - mark.since;
+      if (ACTIVE.has(mark.status)) {
+        mark.activeMs += at - mark.since;
+        if (!ACTIVE.has(a.status)) mark.activeEnd = at;
+      }
       if (ENDS.has(a.status)) {
-        if (mark.activeMs >= LONG_WORK_MS) {
+        if (mark.activeMs >= LONG_WORK_MS && now - (mark.activeEnd ?? at) <= LONG_WORK_LATE_MS) {
           const room = snap.rooms.find((r) => r.id === a.roomId)?.name;
           out.push({
             title: room ? tr('{0} ({1}) terminou', [a.name, room]) : tr('{0} terminou', [a.name]),
@@ -148,6 +158,7 @@ export class LongWorkAlerts {
           });
         }
         mark.activeMs = 0;
+        mark.activeEnd = undefined;
       }
       mark.status = a.status;
       mark.since = at;
