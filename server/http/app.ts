@@ -58,7 +58,7 @@ export interface ApiDeps {
    * do Codex em /api/codex/bridge/*, server/messages/http.ts). Só existem com ServerConfig.messages (a trava do
    * terminal e HABBLAUD_MENSAGENS); a trava do Host local é conferida aqui antes de chamá-las.
    */
-  messages?: (req: IncomingMessage, res: ServerResponse, path: string) => void;
+  messages?: (req: IncomingMessage, res: ServerResponse, path: string, machine?: MachineAccount) => void;
   /**
    * Terminal interativo e ações nos agentes (/api/pty/*, POST /api/agents/:id/stop|takeover; http/pty.ts).
    * Ausente = desligado (sem HABBLAUD_PTY=1, Docker, sem node-pty ou sem bind local).
@@ -119,6 +119,11 @@ export interface ApiDeps {
    */
   mirror?: (req: IncomingMessage, res: ServerResponse, path: string, machine: string) => void;
   /**
+   * Pasta espelho de uma máquina (MirrorStore.claudeDir). Com ela, os pedidos dos hooks vindos de uma máquina
+   * autenticada usam a conta dessa pasta, não o id que o plugin do Mac manda (ver MachineAccount).
+   */
+  mirrorDir?: (machine: string) => string;
+  /**
    * Rotas do Habblaud World (/api/world/*, server/world/http.ts). Ausente = HABBLAUD_WORLD=0: 404 em todas. Só pela porta
    * local com Host local: pela porta do celular, nem com login (403 `local_only`).
    */
@@ -130,6 +135,15 @@ export interface ApiDeps {
    * receber avisos é o que a página remota já faz pelo SSE, então não há recurso novo em HABBLAUD_REMOTE_ALLOW.
    */
   push?: (req: IncomingMessage, res: ServerResponse, url: URL, allowed: boolean) => boolean;
+}
+
+/**
+ * Conta de quem pede, quando o pedido vem de uma máquina autenticada (Mensageiro): o plugin de cada Mac manda o nome
+ * da pasta dele (".claude" em todos), e o servidor deu às pastas espelho ids próprios (".claude", ".claude~2"...).
+ * O id certo é o da pasta espelho da máquina; `account` indefinido = conta não encontrada (vale só o id da sessão).
+ */
+export interface MachineAccount {
+  account: string | undefined;
 }
 
 /** GET /api/agents/:id/terminal (ids nunca contêm '/'). */
@@ -304,6 +318,13 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
 
   const isRemote = (req: IncomingMessage): boolean => !!deps.remote?.is(req);
   const machineName = (req: IncomingMessage): string | undefined => deps.remote?.machine?.(req);
+  /** A conta da pasta espelho da máquina que fez o pedido; undefined = o pedido não veio de uma máquina. */
+  const accountOfMachine = (req: IncomingMessage): MachineAccount | undefined => {
+    const machine = machineName(req);
+    if (machine === undefined) return undefined;
+    const dir = deps.mirrorDir?.(machine);
+    return { account: dir ? accounts.idForDir(dir) : undefined };
+  };
   /**
    * A trava "pelo próprio computador": na porta local, o Host precisa ser loopback (como antes); na porta remota, só o
    * que HABBLAUD_REMOTE_ALLOW liberar (`feature` ausente = nunca pela porta remota).
@@ -472,7 +493,9 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       // Lido a cada 5 s por sessão com o mod: só contagens e quem espera (nada que o snapshot já não mostre).
       if (!isRead) methodNotAllowed(res, 'GET');
       else {
-        const own = { account: url.searchParams.get('account') || undefined, session: url.searchParams.get('session') || undefined };
+        const machine = accountOfMachine(req);
+        const account = machine ? machine.account : url.searchParams.get('account') || undefined;
+        const own = { account, session: url.searchParams.get('session') || undefined };
         sendJson(res, 200, modSummary(hub.current(), (id) => office.has(id), deps.version, own));
       }
       return true;
@@ -717,7 +740,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       } else if (!trusted(req, 'messages')) {
         sendJson(res, 403, { error: denied(req, tr('mensagens só são mandadas pelo próprio computador (http://localhost ou http://127.0.0.1)')) });
       } else {
-        deps.messages(req, res, path);
+        deps.messages(req, res, path, accountOfMachine(req));
       }
       return true;
     }

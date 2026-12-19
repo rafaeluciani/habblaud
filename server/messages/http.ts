@@ -15,13 +15,15 @@
 //                                         arquivo colado ou arrastado na caixa): 201 {id, name, size} | 400 | 403 | 429
 //   POST /api/mod/inbox         (plugin)  {session, account?, commands?}: 200 {messages: InboxMessage[], needCommands?}
 //                                         (marca a presença; `commands` = a lista de comandos de barra da sessão, que
-//                                         o plugin manda quando ela muda ou quando a resposta traz `needCommands`)
+//                                         o plugin manda quando ela muda ou quando a resposta traz `needCommands`;
+//                                         vindo de uma máquina autenticada, `account` vira o da pasta espelho dela,
+//                                         ver MachineAccount em http/app.ts)
 //   POST /api/mod/inbox/ack     (plugin)  {session, results: [{id, ok, error?}]}: 200 {ok: true}
 //   POST /api/codex/bridge/poll (auxiliar do Codex no host, npm run codex:bridge)
 //                                         {}: 200 {messages: [{id, account, codexHome, thread, text}]} (marca a presença)
 //   POST /api/codex/bridge/ack  (auxiliar) {results: [{id, ok, error?}]}: 200 {ok: true}
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { HttpError, readJson, sendJson } from '../http/app';
+import { HttpError, readJson, sendJson, type MachineAccount } from '../http/app';
 import { rankFiles } from '../../shared/messages';
 import type { ListResult } from '../deliveries/fetcher';
 import { ATTACHMENT_BODY_MAX, parseAttachment, type AttachmentStore } from '../spawn/attachments';
@@ -42,6 +44,15 @@ function methodNotAllowed(res: ServerResponse, allow: string): void {
   sendJson(res, 405, { error: tr('método não permitido') });
 }
 
+/**
+ * Corpo do plugin com a conta trocada pela da máquina autenticada (http/app.ts, MachineAccount); pedido local ou corpo
+ * que não é objeto: como veio (o registro valida).
+ */
+function withAccount(body: unknown, machine: MachineAccount | undefined): unknown {
+  if (!machine || !body || typeof body !== 'object' || Array.isArray(body)) return body;
+  return { ...body, account: machine.account };
+}
+
 function fail(res: ServerResponse, err: unknown): void {
   if (res.headersSent) return void res.destroy();
   if (err instanceof HttpError) sendJson(res, err.status, { error: err.message });
@@ -54,7 +65,7 @@ export function createMessageRoutes(
   listFiles?: ProjectLister,
   /** O depósito dos anexos das mensagens (o mesmo do registro); sem ele, a caixa não aceita anexos. */
   attachments?: AttachmentStore,
-): (req: IncomingMessage, res: ServerResponse, path: string) => void {
+): (req: IncomingMessage, res: ServerResponse, path: string, machine?: MachineAccount) => void {
   const attach = async (req: IncomingMessage, res: ServerResponse) => {
     if (!attachments) return sendJson(res, 403, { error: tr('anexos desligados') });
     const a = parseAttachment(await readJson(req, ATTACHMENT_BODY_MAX));
@@ -87,14 +98,14 @@ export function createMessageRoutes(
     }
   };
 
-  const inbox = async (req: IncomingMessage, res: ServerResponse) => {
-    const body = await readJson(req);
+  const inbox = async (req: IncomingMessage, res: ServerResponse, machine?: MachineAccount) => {
+    const body = withAccount(await readJson(req), machine);
     const messages = registry.inbox(body);
     sendJson(res, 200, registry.lacksCommands(body) ? { messages, needCommands: true } : { messages });
   };
 
-  const ack = async (req: IncomingMessage, res: ServerResponse) => {
-    registry.ack(await readJson(req));
+  const ack = async (req: IncomingMessage, res: ServerResponse, machine?: MachineAccount) => {
+    registry.ack(withAccount(await readJson(req), machine));
     sendJson(res, 200, { ok: true });
   };
 
@@ -112,11 +123,11 @@ export function createMessageRoutes(
     handler(req, res).catch((err) => fail(res, err));
   };
 
-  return (req, res, path) => {
+  return (req, res, path, machine) => {
     if (path === '/api/messages') return post(req, res, send);
     if (path === '/api/messages/attachments') return post(req, res, attach);
-    if (path === '/api/mod/inbox') return post(req, res, inbox);
-    if (path === '/api/mod/inbox/ack') return post(req, res, ack);
+    if (path === '/api/mod/inbox') return post(req, res, (q, s) => inbox(q, s, machine));
+    if (path === '/api/mod/inbox/ack') return post(req, res, (q, s) => ack(q, s, machine));
     if (path === '/api/codex/bridge/poll') return post(req, res, codexPoll);
     if (path === '/api/codex/bridge/ack') return post(req, res, codexAck);
     const commands = COMMANDS.exec(path);

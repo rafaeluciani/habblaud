@@ -536,6 +536,7 @@ const api = createApiHandler({
   updates,
   remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f), machine: machineOf } : undefined,
   mirror: mirrorStore ? createMirrorRoutes(mirrorStore) : undefined,
+  mirrorDir: mirrorStore ? (machine) => mirrorStore.claudeDir(machine) : undefined,
   push: push ? createPushRoutes(push) : undefined,
   world: world ? createWorldRoutes(world, worldViewer, worldSocial) : undefined,
 });
