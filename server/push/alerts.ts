@@ -60,8 +60,15 @@ export class UsageAlerts {
         if (n) out.push(usageNotice(acc, win, w.utilization, key));
       }
     }
-    // Conta que sumiu leva a marca junto (nada cresce sem fim num processo que roda meses).
-    for (const k of [...this.marks.keys()]) if (!seen.has(k)) this.marks.delete(k);
+    // A marca só vai embora quando a conta sumiu da lista ou a janela dela já virou (nada cresce sem fim num processo
+    // que roda meses). Leitura velha ou fonte desligada por um momento NÃO apaga: senão, ao voltar a ler a mesma janela
+    // acima do degrau, o aviso sairia de novo a cada pausa.
+    const present = new Set(accounts.map((a) => a.id));
+    for (const [k, mark] of [...this.marks]) {
+      if (seen.has(k)) continue;
+      const id = k.slice(0, k.lastIndexOf('|'));
+      if (!present.has(id) || (mark.resetsAt !== undefined && mark.resetsAt <= now)) this.marks.delete(k);
+    }
     return out;
   }
 

@@ -70,6 +70,26 @@ describe('UsageAlerts', () => {
     expect(u.check([acc({ week: 81 }, {}, noReset)], T0 + 4)).toHaveLength(1);
   });
 
+  it('leitura que fica velha (ou some por um momento) e volta na mesma janela não reavisa', () => {
+    const u = new UsageAlerts();
+    expect(u.check([acc({ week: 85 })], T0)).toHaveLength(1);
+    expect(u.check([acc({ week: 85 }, { usageStatus: 'stale' })], T0 + H)).toEqual([]);
+    expect(u.check([acc({ week: 86 })], T0 + 2 * H)).toEqual([]);
+    expect(u.check([acc({ week: 86 }, { usageStatus: 'disabled' })], T0 + 3 * H)).toEqual([]);
+    expect(u.check([acc({ week: 87 })], T0 + 4 * H)).toEqual([]);
+    // Janela nova (o reinício andou enquanto a leitura estava velha): avisa de novo.
+    const next = { five: T0 + 200 * H, week: T0 + 240 * H };
+    expect(u.check([acc({ week: 87 }, { usageStatus: 'stale' }, next)], T0 + 100 * H)).toEqual([]);
+    expect(u.check([acc({ week: 88 }, {}, next)], T0 + 101 * H).map((n) => n.title)).toEqual(['Rafael: 88% do limite da semana']);
+  });
+
+  it('conta que sumiu da lista leva a marca junto (volta = avisa de novo)', () => {
+    const u = new UsageAlerts();
+    expect(u.check([acc({ week: 85 })], T0)).toHaveLength(1);
+    expect(u.check([], T0 + 1000)).toEqual([]);
+    expect(u.check([acc({ week: 85 })], T0 + 2000)).toHaveLength(1);
+  });
+
   it('ignora conta de demonstração, leitura velha e janela que já reiniciou', () => {
     const u = new UsageAlerts();
     expect(u.check([acc({ week: 90 }, { id: 'demo:x' })], T0)).toEqual([]);
