@@ -405,6 +405,13 @@ const messages = config.messages
         : undefined,
       demoAgent: (id) => office.demoAgent(id),
       demoDeliver: (id, text) => office.deliverDemoMessage(id, text),
+      // Agentes dos Macs espelhados: os anexos e a pasta do projeto ficam lá, não neste servidor.
+      remoteAccount: mirrorStore
+        ? (account) => {
+            const entry = accounts.find(account);
+            return !!entry && mirrorStore.isMirrorDir(entry.dir);
+          }
+        : undefined,
       codex: {
         run: codexBin ? createCodexQueueRunner(codexBin) : undefined,
         homeOf: (account) => accounts.entriesOf('codex').find((e) => e.id === account)?.detected.configDir,

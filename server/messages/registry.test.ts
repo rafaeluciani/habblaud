@@ -14,6 +14,7 @@ import {
   ERR_NOT_CONFIRMED,
   ERR_NOT_FETCHED,
   ERR_REFUSED,
+  ERR_REMOTE_ATTACHMENTS,
   ERR_SESSION_CHANGED,
   INBOX_BATCH,
   KEEP_MS,
@@ -476,6 +477,29 @@ describe('MessageRegistry: anexos', () => {
     t.settle(['/a/tela.png']);
     await flush();
     expect(t.registry.get(id)).toMatchObject({ status: 'failed', error: ERR_GONE });
+  });
+});
+
+describe('MessageRegistry: agentes de máquinas remotas (espelho)', () => {
+  it('anexo para agente de conta espelho: recusado com o motivo e o anexo fica no depósito; só texto vale', () => {
+    const base = setup();
+    const store = new AttachmentStore();
+    const writes: string[] = [];
+    const registry = new MessageRegistry({
+      office: base.office,
+      now: base.clock.now,
+      remoteAccount: (account) => account === 'acc',
+      attachments: { store, write: async (id) => (writes.push(id), ['/x']) },
+    });
+    registry.inbox({ session: SESSION });
+    const a = (store.put({ name: 'tela.png', type: 'image/png', data: Buffer.from('png') }) as { id: string }).id;
+    expect(registry.send({ agentId: MAIN, text: 'olha', attachments: [a] })).toEqual({ error: 'unavailable', reason: ERR_REMOTE_ATTACHMENTS });
+    expect(writes).toEqual([]);
+    expect(store.take([a])).not.toHaveProperty('error');
+    sent(registry.send({ agentId: MAIN, text: 'só texto' }));
+    expect(registry.isRemote(MAIN)).toBe(true);
+    expect(registry.isRemote('nao-existe')).toBe(false);
+    expect(setup().registry.isRemote(MAIN)).toBe(false);
   });
 });
 

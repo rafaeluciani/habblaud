@@ -2769,6 +2769,7 @@ export const FR: Readonly<Record<string, string>> = {
   "novo agente pelo escritório desligado": "nouvel agent depuis le bureau désactivé",
   "agentes novos só são abertos pelo próprio computador (http://localhost)": "les nouveaux agents ne s'ouvrent que depuis l'ordinateur lui-même (http://localhost)",
   "anexos desligados": "pièces jointes désactivées",
+  "Anexos não chegam a máquinas remotas; mande só texto.": "Les pièces jointes n'arrivent pas aux machines distantes ; envoyez seulement du texte.",
   "ditado desligado": "dictée désactivée",
   "o ditado só funciona pelo próprio computador (http://localhost)": "la dictée ne fonctionne que depuis l'ordinateur lui-même (http://localhost)",
   "ditado desconhecido": "dictée inconnue",

@@ -9,7 +9,8 @@
 //                               (página)  comandos de barra da sessão do agente: 200 {commands: SessionCommand[]}
 //   GET  /api/messages/files/:agentId?q=texto
 //                               (página)  arquivos do projeto do agente que casam com o texto, para citar com `@`:
-//                                         200 {files: string[], truncated} | 404 | 503 (sem o auxiliar do host)
+//                                         200 {files: string[], truncated} | 404 | 503 (sem o auxiliar do host);
+//                                         agente de máquina remota: lista vazia (a pasta é do Mac)
 //   POST /api/messages/attachments
 //                               (página)  {name, type?, data (base64)}: um anexo para a próxima mensagem (imagem ou
 //                                         arquivo colado ou arrastado na caixa): 201 {id, name, size} | 400 | 403 | 429
@@ -78,6 +79,8 @@ export function createMessageRoutes(
   const files = async (req: IncomingMessage, res: ServerResponse, agentId: string) => {
     const root = registry.projectOf(agentId);
     if (!root) return sendJson(res, 404, { error: tr('agente desconhecido: ele já saiu do escritório?') });
+    // Agente de uma máquina remota: a pasta dele é um caminho do Mac, que não existe aqui.
+    if (registry.isRemote(agentId)) return sendJson(res, 200, { files: [], truncated: false });
     if (!listFiles) return sendJson(res, 503, { error: tr('arquivos desligados') });
     const listed = await listFiles(root);
     if ('error' in listed) return sendJson(res, listed.status, { error: listed.error });

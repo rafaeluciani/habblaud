@@ -2745,6 +2745,7 @@ export const ES: Readonly<Record<string, string>> = {
   "novo agente pelo escritório desligado": "nuevo agente desde la oficina desactivado",
   "agentes novos só são abertos pelo próprio computador (http://localhost)": "los agentes nuevos solo se abren desdel propio equipo (http://localhost)",
   "anexos desligados": "adjuntos desactivados",
+  "Anexos não chegam a máquinas remotas; mande só texto.": "Los adjuntos no llegan a máquinas remotas; envía solo texto.",
   "ditado desligado": "dictado desactivado",
   "o ditado só funciona pelo próprio computador (http://localhost)": "el dictado solo funciona desdel propio equipo (http://localhost)",
   "ditado desconhecido": "dictado desconocido",

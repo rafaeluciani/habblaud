@@ -2745,6 +2745,7 @@ export const EN: Readonly<Record<string, string>> = {
   "novo agente pelo escritório desligado": "new agent from the office disabled",
   "agentes novos só são abertos pelo próprio computador (http://localhost)": "new agents can only be opened from the computer running Habblaud (http://localhost)",
   "anexos desligados": "attachments disabled",
+  "Anexos não chegam a máquinas remotas; mande só texto.": "Attachments don't reach remote machines; send text only.",
   "ditado desligado": "dictation disabled",
   "o ditado só funciona pelo próprio computador (http://localhost)": "dictation only works from the computer running Habblaud (http://localhost)",
   "ditado desconhecido": "unknown dictation",

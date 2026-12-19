@@ -255,6 +255,13 @@ describe('rotas', () => {
 
     srv = await serveMessages();
     expect((await request(srv.base, path)).status).toBe(503);
+    await srv.close();
+
+    // Agente de uma máquina remota (espelho): a pasta do projeto é um caminho do Mac; nada é listado aqui.
+    asked.length = 0;
+    srv = await serveMessages({ registry: { remoteAccount: () => true }, listFiles: async (root) => (asked.push(root), { files: ['a.md'], truncated: false }) });
+    expect((await request(srv.base, path)).json).toEqual({ files: [], truncated: false });
+    expect(asked).toEqual([]);
   });
 
   it('anexos: a página manda o arquivo (201 com o id) e a mensagem sai para a sessão com o caminho gravado', async () => {

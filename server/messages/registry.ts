@@ -58,6 +58,7 @@ export const ERR_CODEX_SLOW = tr('o Codex demorou demais com as mensagens anteri
 export const ERR_CODEX_NOT_CONFIRMED = tr('o auxiliar do Codex não confirmou a entrega');
 export const ERR_CODEX_HOME = tr('a pasta da conta do Codex deste agente é desconhecida');
 export const ERR_CODEX_REFUSED = tr('o codex queue não aceitou a mensagem');
+export const ERR_REMOTE_ATTACHMENTS = tr('Anexos não chegam a máquinas remotas; mande só texto.');
 
 const ERROR_MAX = 300;
 const ID_MAX = 300;
@@ -99,6 +100,11 @@ export interface MessageRegistryOptions {
   codex?: CodexDeliveryOptions;
   /** Anexos das mensagens (imagens e arquivos colados ou arrastados na caixa); ausente = mensagens sem anexos. */
   attachments?: AttachmentDeliveryOptions;
+  /**
+   * A conta é de uma máquina remota (pasta espelho, server/mirror/): a sessão roda no Mac, então anexos gravados aqui e
+   * a pasta do projeto (caminho do Mac) não servem a ela. Ausente = nenhuma conta é remota.
+   */
+  remoteAccount?: (account: string) => boolean;
   now?: () => number;
   /** Intervalo do relógio interno (start). */
   tickMs?: number;
@@ -325,6 +331,8 @@ export class MessageRegistry {
     let open = 0;
     for (const e of this.messages.values()) if (e.msg.agentId === agentId && !isFinal(e)) open++;
     if (open >= MAX_OPEN) return { error: 'too-many' };
+    // Os anexos seriam gravados neste servidor, não no Mac da sessão: recusa antes de tirá-los do depósito.
+    if (attachments.length && real && this.isRemote(agentId)) return { error: 'unavailable', reason: ERR_REMOTE_ATTACHMENTS };
     // Os anexos saem do depósito só agora, com a mensagem aceita (cada um serve a uma mensagem só).
     let files: Attachment[] = [];
     if (attachments.length) {
@@ -401,6 +409,12 @@ export class MessageRegistry {
     const a = this.opts.office.get(agentId);
     const known = this.commands.get(agentId);
     return known && present(a) && a.sessionId === known.session ? known.list.map((c) => ({ ...c })) : [];
+  }
+
+  /** O agente é de uma máquina remota (a conta dele é uma pasta espelho): anexos e arquivos do projeto não chegam a ele. */
+  isRemote(agentId: string): boolean {
+    const a = this.opts.office.get(agentId);
+    return !!a && !!this.opts.remoteAccount?.(a.account);
   }
 
   /**
