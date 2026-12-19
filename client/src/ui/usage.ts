@@ -10,6 +10,7 @@
 // Os medidores são só as janelas que o plano tem (`windows`, na ordem do rate_limits, rótulo pela duração): no plano
 // só semanal, nada de "5h —". Sem `windows` (Claude Code), 5 h e semana.
 import type { AccountInfo } from '../../../shared/types';
+import { access } from '../net/access';
 import type { UiContext } from './context';
 import { h, KeyedList, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom';
 import { compactDuration, FIVE_HOURS_MS, formatDuration, relativeTime, usageLevel, usageWindowView, WEEK_MS, type UsageWindowView } from './format';
@@ -445,13 +446,17 @@ export class UsageCards {
 
     // Sem números: "sem dados de uso" + "Como ativar" (no Codex, "Como funciona": não há o que instalar). Sem cota:
     // a mensagem, sem botão.
-    const [msgLong, msgShort] = usageMessage(a);
+    // No painel remoto não há o que ativar daqui (o uso é lido no computador de cada um): só a inicial e "—",
+    // discreto, sem o botão "Ativar".
+    const quiet = state === 'empty' && !codex && !access().local;
+    card.classList.toggle('is-quiet', quiet);
+    const [msgLong, msgShort] = quiet ? ['—', '—'] : usageMessage(a);
     setText(r.msgLong, msgLong);
     setText(r.msgShort, msgShort);
     setHidden(r.msg, state !== 'empty' && state !== 'noquota');
-    setHidden(r.how, state === 'noquota');
+    setHidden(r.how, state === 'noquota' || quiet);
     r.msg.classList.toggle('is-noquota', state === 'noquota');
-    setTitle(r.msg, state === 'noquota' ? codexUsageNote(a, now) : '');
+    setTitle(r.msg, state === 'noquota' ? codexUsageNote(a, now) : quiet ? tr('sem leitura de uso ainda') : '');
     setText(r.howLong, codex ? tr('Como funciona') : tr('Como ativar'));
     setText(r.howShort, codex ? tr('Saber') : tr('Ativar'));
     r.how.dataset.help = codex ? 'codex' : 'usage';
@@ -504,6 +509,7 @@ export class UsageCards {
     setHidden(r.tipNote, !note);
     // O passo a passo aparece sempre que os números não são ao vivo.
     const live = u?.source === 'statusline' && state === 'ok';
-    setHidden(r.tipSetup, live);
+    // O passo a passo é de quem está no próprio computador; no painel remoto não serve.
+    setHidden(r.tipSetup, live || !access().local);
   }
 }
