@@ -11,7 +11,7 @@ import { AccountsService } from './accounts/service';
 import { codexAppServerOffReason, isTruthy, loadConfig, messagesOffReason, terminalOffReason, worldSocketUrl } from './config';
 import { createApiHandler, sendJson } from './http/app';
 import { createRequestGuard, isLoopbackHost } from './http/guard';
-import { createRemoteGate, isRemoteRequest, loadSecret, RemoteSessions, startRemoteListener, type RemoteListener } from './http/remote';
+import { createRemoteGate, isRemoteRequest, loadSecret, machineOf, RemoteSessions, startRemoteListener, type RemoteListener } from './http/remote';
 import { Hub } from './http/sse';
 import { createBrandHandler } from './http/brand';
 import { createStaticHandler } from './http/static';
@@ -24,6 +24,10 @@ import { errMsg, log } from './log';
 import { NameStore } from './model/names';
 import { Office } from './model/office';
 import { RoomAliases } from './model/room-aliases';
+import { projectRoomName } from './model/project-map';
+import { createMirrorRoutes, isMirrorPath } from './mirror/http';
+import { MirrorStore } from './mirror/store';
+import { MachineAuth } from './mirror/tokens';
 import { createPtyRoutes } from './http/pty';
 import { claudeBinFrom, isExecutableFile, loadPty, PtyManager, type ScreenFactory, type SpawnPty } from './pty/manager';
 import { loadHeadlessScreen } from './pty/screen';
@@ -123,8 +127,17 @@ const world = config.world.enabled
       social: worldSocial,
     })
   : undefined;
+// Espelho de máquinas (server/mirror/): cada Mac do time vira uma conta Claude a mais, lida da pasta <root>/<máquina>/.claude.
+const mirrorStore = config.mirror ? new MirrorStore({ root: config.mirror.root, usageDir: config.usageDir }) : undefined;
+if (mirrorStore && config.mirror) {
+  mirrorStore.ensure(config.mirror.machines.keys());
+  mirrorStore.cleanup();
+  setInterval(() => mirrorStore.cleanup(), 6 * 60 * 60_000).unref();
+}
+if (config.mirrorWarning) log.warn(config.mirrorWarning);
+const machineAuth = config.mirror ? new MachineAuth(config.mirror.machines) : undefined;
 const accounts = new AccountsService({
-  dirs: config.claudeDirs,
+  dirs: [...config.claudeDirs, ...(mirrorStore?.claudeDirs() ?? [])],
   home: config.home,
   env: process.env,
   usageDir: config.usageDir,
@@ -132,7 +145,7 @@ const accounts = new AccountsService({
 });
 const office = new Office({
   names,
-  roomAlias: (path) => roomAliases.get(path),
+  roomAlias: (path) => roomAliases.get(path) ?? projectRoomName(config.projectMap, path),
   roomTitles: config.roomTitles,
   version: config.version,
   // No modo dev o Vite serve o cliente direto do código-fonte: não há build para comparar.
@@ -152,7 +165,21 @@ const office = new Office({
 // pastas do Codex; HABBLAUD_CODEX=0 desliga), com o histórico dela no HistorySet abaixo e as contas registradas por
 // ela mesma (accounts.setProviderAccounts). `codex` também recebe os eventos dos hooks do Codex (CodexLive).
 // A janela de contexto de cada sessão vem do tap de statusline (<usageDir>/context/); sem ela, só os tokens.
-const claude = new ClaudeWatcher({ accounts, office, inDocker: config.inDocker, contextWindows: new ContextWindowReader(config.usageDir) });
+const claude = new ClaudeWatcher({
+  accounts,
+  office,
+  inDocker: config.inDocker,
+  contextWindows: new ContextWindowReader(config.usageDir),
+  mirror: mirrorStore
+    ? {
+        is: (dir) => mirrorStore.isMirrorDir(dir),
+        online: (dir) => {
+          const m = mirrorStore.machineOf(dir);
+          return !!m && mirrorStore.online(m);
+        },
+      }
+    : undefined,
+});
 const agents = new SourceSet([claude]);
 const codexDirs = config.codex ? discoverCodexDirs(process.env, config.home) : [];
 // O turno de cada thread vai ao canal paralelo (criado mais abaixo, só com ele ligado), que solta a thread de um TUI
@@ -507,7 +534,8 @@ const api = createApiHandler({
   codexHookKey,
   stats,
   updates,
-  remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f) } : undefined,
+  remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f), machine: machineOf } : undefined,
+  mirror: mirrorStore ? createMirrorRoutes(mirrorStore) : undefined,
   push: push ? createPushRoutes(push) : undefined,
   world: world ? createWorldRoutes(world, worldViewer, worldSocial) : undefined,
 });
@@ -577,6 +605,15 @@ if (config.remote) {
     secure: !!remote.tls,
     trustProxy: remote.trustProxy,
     caFile: remote.tls?.caFile,
+    machines: machineAuth
+      ? {
+          identify: (h) => machineAuth.identify(h),
+          allows: isMirrorPath,
+          handle: (req, res, url) => {
+            if (!api(req, res, url) && !brand(req, res, url.pathname)) fallback(req, res, url);
+          },
+        }
+      : undefined,
   });
   remoteListener = startRemoteListener(
     remote,
@@ -606,6 +643,9 @@ if (config.remote) {
   });
 } else if (config.remoteWarning) {
   log.warn(`   ${config.remoteWarning}.`);
+}
+if (config.mirror && !config.remote) {
+  log.warn(tr('espelho de máquinas ligado, mas sem porta remota: configure HABBLAUD_REMOTE_USERS para os Mensageiros conseguirem chegar'));
 }
 
 server.listen(config.port, config.host, () => {

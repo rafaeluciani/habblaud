@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { discoverObservedClaudeDirs } from './accounts/detect';
 import { parseAllowedHosts } from './http/guard';
 import { parseRemoteConfig, type RemoteConfig } from './http/remote';
+import { parseMirrorConfig, type MirrorConfig } from './mirror/config';
+import { parseProjectMap, type ProjectRule } from './model/project-map';
 import { parseGithubRepo } from './updates/checker';
 import { tr } from '../shared/i18n';
 
@@ -74,6 +76,12 @@ export interface ServerConfig {
   remote?: RemoteConfig;
   /** Por que o acesso remoto ficou desligado quando as variáveis estão incompletas. */
   remoteWarning?: string;
+  /** Espelho de máquinas (server/mirror/): os Macs do time mandam suas sessões para cá; ausente = desligado. */
+  mirror?: MirrorConfig;
+  /** Por que o espelho ficou desligado com HABBLAUD_MIRROR_TOKENS malformado. */
+  mirrorWarning?: string;
+  /** HABBLAUD_PROJECT_MAP: salas nomeadas "Projeto · pasta" (server/model/project-map.ts). */
+  projectMap: ProjectRule[];
   /** Habblaud World (server/world/): conta, personagem e, nas próximas fases, o prédio no mundo. */
   world: WorldConfig;
 }
@@ -310,6 +318,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
   const host = env.HABBLAUD_HOST?.trim() || '127.0.0.1';
   const pkg = readPackage(rootDir);
   const remote = parseRemoteConfig(env, inDocker);
+  const dataDir = resolve(env.HABBLAUD_DATA_DIR?.trim() || (inDocker ? '/data' : join(home, '.habblaud')));
+  const mirror = parseMirrorConfig(env, dataDir);
   const opencode = parseOpenCodeConfig(env);
   return {
     port: Number.isFinite(port) && port > 0 && port < 65536 ? port : 4747,
@@ -319,7 +329,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     inDocker,
     home,
     claudeDirs: discoverObservedClaudeDirs(env, home),
-    dataDir: resolve(env.HABBLAUD_DATA_DIR?.trim() || (inDocker ? '/data' : join(home, '.habblaud'))),
+    dataDir,
     usageDir: resolve(env.HABBLAUD_USAGE_DIR?.trim() || join(home, '.habblaud', 'usage')),
     allowedHosts: parseAllowedHosts(env.HABBLAUD_ALLOWED_HOSTS),
     terminal: terminalOffReason(env, host, inDocker) === undefined,
@@ -339,6 +349,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     codexAppServer: codexAppServerOffReason(env, host, inDocker) === undefined,
     remote: remote.config,
     remoteWarning: remote.warning,
+    mirror: mirror.config,
+    mirrorWarning: mirror.warning,
+    projectMap: parseProjectMap(env.HABBLAUD_PROJECT_MAP),
     world: parseWorldConfig(env, argv),
   };
 }
