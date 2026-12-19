@@ -1,0 +1,77 @@
+# Escritório da agência: instalação
+
+O que é: um Habblaud rodando num servidor na nuvem (Hostinger) que mostra, num só painel com login, o que os agentes
+do Claude Code estão fazendo no Mac do Rafael e no Mac do Gabriel. Cada Mac roda um programinha (o Mensageiro) que
+manda para o servidor os arquivos que o Habblaud lê.
+
+## 1. Servidor (uma vez)
+
+1. Contrate o Hostinger KVM 2 com Ubuntu 24.04 (região São Paulo) e cole sua chave SSH pública.
+2. (Opcional) Crie um registro A `escritorio.SEUDOMINIO` apontando para o IP do servidor. Sem domínio, o instalador
+   usa `<ip-com-hifens>.sslip.io`, que já funciona com HTTPS.
+3. Entre no servidor e rode:
+
+    ```bash
+    ssh root@IP_DO_SERVIDOR
+    curl -fsSL https://raw.githubusercontent.com/rafagaecommerce/habblaud/escritorio/deploy/escritorio/instalar.sh -o instalar.sh
+    DOMINIO=escritorio.SEUDOMINIO bash instalar.sh
+    ```
+
+4. Gere os hashes (um por pessoa para o painel, um por máquina para o Mensageiro). No próprio servidor:
+
+    ```bash
+    cd /opt/habblaud
+    npm run escritorio:hash -- --name rafael     # senha do painel do Rafael
+    npm run escritorio:hash -- --name gabriel    # senha do painel do Gabriel
+    npm run escritorio:hash -- --name rafael     # segredo da MÁQUINA do Rafael (outro segredo, não a senha)
+    npm run escritorio:hash -- --name gabriel    # segredo da MÁQUINA do Gabriel
+    ```
+
+   Cada comando imprime uma linha `nome:scrypt:...`. Cole as duas primeiras em `HABBLAUD_REMOTE_USERS` e as duas
+   últimas em `HABBLAUD_MIRROR_TOKENS` dentro de `/etc/habblaud/escritorio.env` (`nano /etc/habblaud/escritorio.env`).
+   Cada senha ou segredo precisa ter pelo menos 12 caracteres. Nome de máquina: só letras minúsculas, números e hífen
+   (até 32, sem começar com hífen), igual ao `maquina` do `mensageiro.json` daquele Mac. O painel precisa das duas
+   listas: se só `HABBLAUD_MIRROR_TOKENS` estiver preenchida, o servidor avisa no log, e sem a lista de login nem o
+   painel abre nem os Mensageiros conseguem entregar nada.
+5. `systemctl restart habblaud` e abra `https://SEU-DOMINIO` no navegador: tela de login.
+
+## 2. Cada Mac (Rafael e Gabriel)
+
+```bash
+git clone -b escritorio https://github.com/rafagaecommerce/habblaud.git ~/agencia-escritorio/habblaud
+cd ~/agencia-escritorio/habblaud
+npm ci
+mkdir -p ~/.habblaud
+cat > ~/.habblaud/mensageiro.json <<'EOF'
+{ "servidor": "https://SEU-DOMINIO", "maquina": "rafael", "token": "SEGREDO-DA-MAQUINA" }
+EOF
+chmod 600 ~/.habblaud/mensageiro.json
+npm run mensageiro:install
+npm run mensageiro:status
+```
+
+Para a barra de uso do plano (quanto da cota semanal já foi) aparecer no painel, rode também `npm run usage:install`
+no Mac (grava `~/.habblaud/usage`, que o Mensageiro envia).
+
+Bom saber:
+
+- Pastas de projeto com acento ou símbolos no nome (fora de letras sem acento, números, espaço e `. _ ~ @ + -`) não
+  aparecem no painel: o Mensageiro pula a pasta e deixa uma linha no log.
+- Na primeira vez, só vão as conversas mexidas nos últimos 7 dias. O histórico mais antigo fica só no Mac.
+- O Mensageiro que liga sozinho com o Mac só enxerga a pasta padrão `~/.claude`. Se alguém usa `CLAUDE_CONFIG_DIR`
+  no terminal para apontar outra pasta, isso não vale para ele.
+
+## 3. Atualizar
+
+Servidor: `DOMINIO=... bash /opt/habblaud/deploy/escritorio/instalar.sh` de novo. Mac: `git pull` e
+`npm run mensageiro:install` de novo (também depois de atualizar o Node ou de mudar a pasta do repositório de lugar).
+
+## 4. Se algo der errado
+
+- Painel não abre: `journalctl -u habblaud -n 50` e `journalctl -u caddy -n 50` no servidor.
+- Máquina aparece "sem contato há mais de 10 min": o Mensageiro parou. No Mac: `npm run mensageiro:status` e
+  `tail -50 ~/.habblaud/mensageiro.log`.
+- Token recusado (401 no log do Mensageiro): o segredo em `mensageiro.json` não bate com o hash em
+  `HABBLAUD_MIRROR_TOKENS`.
+- Trocar uma senha: gere um hash novo, troque no `.env`, `systemctl restart habblaud`. As sessões daquela pessoa
+  caem; as da outra ficam.

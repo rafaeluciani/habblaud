@@ -1,0 +1,11 @@
+# Caddy na frente do Habblaud: HTTPS automático (Let's Encrypt) e repasse para a porta remota (4748).
+# Troque DOMINIO_AQUI pelo domínio (ex.: escritorio.exemplo.com ou 187-1-2-3.sslip.io). O instalar.sh faz isso.
+DOMINIO_AQUI {
+	encode zstd gzip
+	request_body {
+		max_size 8MB
+	}
+	reverse_proxy 127.0.0.1:4748 {
+		flush_interval -1
+	}
+}

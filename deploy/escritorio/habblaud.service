@@ -1,0 +1,22 @@
+[Unit]
+Description=Habblaud (escritório da agência)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=escritorio
+Group=escritorio
+WorkingDirectory=/opt/habblaud
+EnvironmentFile=/etc/habblaud/escritorio.env
+ExecStart=/usr/bin/node /opt/habblaud/dist/server/index.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/srv/escritorio /home/escritorio
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
