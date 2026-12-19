@@ -5,6 +5,10 @@ quase real, os arquivos que ele lê: `~/.claude/projects/**/*.jsonl`, `~/.claude
 `~/.habblaud/usage/**`. Só manda o que mudou (transcripts por acréscimo, os outros inteiros).
 
 - Config: `~/.habblaud/mensageiro.json` → `{ "servidor": "https://...", "maquina": "nome", "token": "segredo" }`
+- Opcionais: `"pastas": ["ecom-bodysculpt", "~/resulta"]` (só sobem conversas e sessões cuja pasta de trabalho é uma
+  dessas ou fica dentro delas; o uso sobe sempre; o que ficou de fora e já estava no servidor é apagado lá) e
+  `"recados": false` (o proxy responde a caixa de recados vazia, sem consultar o servidor: ninguém digita nas sessões
+  deste Mac pelo painel; aprovações seguem).
 - Ligar sempre: `npm run mensageiro:install` (launchd); `npm run mensageiro:status`; `npm run mensageiro:uninstall`
 - Rodar à mão: `npm run mensageiro`
 - Logs: `~/.habblaud/mensageiro.log` (e `mensageiro.out.log`/`mensageiro.err.log` do launchd)

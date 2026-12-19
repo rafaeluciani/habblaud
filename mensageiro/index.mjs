@@ -7,7 +7,7 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CHUNK, appendBody, chunks, nextBackoff, planUpload, relPathOf, validateConfig, wantedInitially, wholeFile } from './lib.mjs';
+import { CHUNK, appendBody, chunks, cwdDoTexto, nextBackoff, pastaPermitida, planUpload, relPathOf, validateConfig, wantedInitially, wholeFile } from './lib.mjs';
 import { criarProxy } from './proxy.mjs';
 
 /** Reconciliação completa a cada 30 s (também mantém o "visto por último" do servidor fresco; nunca passar de 10 min). */
@@ -17,6 +17,8 @@ export const DEBOUNCE_MS = 300;
 export const MAX_INTEIRO = 4 * 1024 * 1024;
 /** Tempo máximo de cada pedido ao servidor: conexão pendurada (Mac dormiu, trocou de Wi-Fi) não pode travar o Mensageiro. */
 export const TEMPO_LIMITE_MS = 30_000;
+/** Quanto do começo de um transcript ler para achar a pasta de trabalho (cwd) da conversa. */
+export const LEITURA_CWD = 256 * 1024;
 
 export function caminhosPadrao(home = homedir(), env = process.env) {
   const habblaud = join(home, '.habblaud');
@@ -84,7 +86,7 @@ function msgErro(err) {
  * Monta o Mensageiro. Tudo injetável para teste: fetchImpl, log, now. `ciclo()` faz uma reconciliação completa;
  * `iniciar()` liga o fs.watch + heartbeat e `parar()` desliga.
  */
-export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, fetchImpl = fetch, log = console.log, now = Date.now, tempoLimiteMs = TEMPO_LIMITE_MS }) {
+export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, fetchImpl = fetch, log = console.log, now = Date.now, tempoLimiteMs = TEMPO_LIMITE_MS, home = homedir() }) {
   const roots = { claude: raizClaude, usage: raizUsage };
   const headers = { Authorization: `Bearer ${config.maquina}:${config.token}`, 'Content-Type': 'application/json' };
   /** rel -> tamanho que o servidor confirmou ter. */
@@ -97,6 +99,8 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
   /** Avisos já dados (413, arquivo grande demais) para não encher o log a cada ciclo. */
   const avisados = new Set();
   const sujos = new Set();
+  /** Filtro de pastas: nome da pasta em ~/.claude/projects -> a conversa é de uma pasta liberada? (só com resposta certa) */
+  const decisaoProjeto = new Map();
   let primeiraVez = true;
   let backoff = 0;
   let timer;
@@ -255,6 +259,41 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
     else await enviarTranscript(file, rel, st.size, st.mtimeMs);
   }
 
+  function cwdDoArquivo(file) {
+    try {
+      const st = statSync(file);
+      return cwdDoTexto(lerTrecho(file, 0, Math.min(st.size, LEITURA_CWD)).toString('utf8'));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * O arquivo pode subir, pelo filtro "pastas" de mensageiro.json? true/false; undefined = ainda não dá para saber (a
+   * conversa não gravou a pasta de trabalho): não sobe e não apaga, tenta de novo na próxima mudança ou ciclo.
+   * Sem filtro, tudo sobe. Uso (usage/) só tem números, sobe sempre.
+   */
+  function permitido(rel, file) {
+    if (!config.pastas || rel.startsWith('usage/')) return true;
+    if (rel.startsWith('.claude/sessions/')) {
+      const cwd = cwdDoArquivo(file);
+      return cwd === undefined ? undefined : pastaPermitida(cwd, config.pastas, home);
+    }
+    const projeto = rel.split('/')[2];
+    if (!projeto) return false;
+    if (decisaoProjeto.has(projeto)) return decisaoProjeto.get(projeto);
+    // todas as conversas de uma pasta de ~/.claude/projects têm a mesma pasta de trabalho: basta achar uma
+    const candidatos = [file, ...listar(join(raizClaude, 'projects', projeto)).filter((f) => f.endsWith('.jsonl') && f !== file)];
+    for (const f of candidatos) {
+      const cwd = cwdDoArquivo(f);
+      if (cwd === undefined) continue;
+      const ok = pastaPermitida(cwd, config.pastas, home);
+      decisaoProjeto.set(projeto, ok);
+      return ok;
+    }
+    return undefined;
+  }
+
   /** Vale apagar no servidor? Transcripts e sessões: se ele tem. usage/ (que o /state não lista): se já enviamos. */
   function servidorTem(rel) {
     return remoto.has(rel) || (wholeFile(rel) && enviados.has(rel));
@@ -295,6 +334,13 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
           continue;
         }
         locais.set(rel, file); // existe no Mac: não é para apagar no servidor, mesmo que não suba
+        const ok = permitido(rel, file);
+        if (ok === false) {
+          // fora das pastas escolhidas: não sobe, e se subiu antes do filtro, sai do servidor
+          if (servidorTem(rel)) await apagar(rel);
+          continue;
+        }
+        if (ok === undefined) continue;
         if (!velhoDemais(rel, mtime, agora)) paraEnviar.push([rel, file]);
       }
       for (const [rel, file] of paraEnviar) await enviarArquivo(file, rel);
@@ -337,7 +383,7 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
           }
           if (mtime === undefined) {
             if (servidorTem(rel)) await apagar(rel);
-          } else if (!velhoDemais(rel, mtime, now())) await enviarArquivo(file, rel);
+          } else if (permitido(rel, file) === true && !velhoDemais(rel, mtime, now())) await enviarArquivo(file, rel);
         }
         salvarEstado();
       }
@@ -394,6 +440,8 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
     }, HEARTBEAT_MS);
     agendar(0);
     log(`Mensageiro ligado: máquina "${config.maquina}" → ${config.servidor}`);
+    log(config.pastas ? `filtro de pastas ligado: só sobem conversas de ${config.pastas.join(', ')}` : 'sem filtro de pastas: sobem as conversas de todas as pastas');
+    if (config.recados === false) log('recados desligados: o painel não consegue digitar nas sessões deste Mac (aprovações continuam)');
   }
 
   function parar() {

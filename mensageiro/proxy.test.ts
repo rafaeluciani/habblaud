@@ -149,4 +149,18 @@ describe('criarProxy', () => {
     expect(await pendente).toBe('abortado');
     await servidorViuFechar;
   });
+
+  it('PRX-RECADOS-01 recados desligados: caixa de recados vazia aqui mesmo; permissões seguem para o servidor', async () => {
+    const vistos: string[] = [];
+    const servidor = await fakeServer((req, res) => { vistos.push(req.url ?? ''); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"messages":[{"id":"m1","text":"oi"}]}'); });
+    const proxy = criarProxy({ config: { servidor, maquina: 'g', token: 'seg', proxy: true, porta: 0, recados: false }, porta: 0, log: () => {} });
+    const port = await proxy.iniciar();
+    cleanups.push(() => proxy.parar());
+    const post = (p: string) => fetch(`http://127.0.0.1:${port}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"session":"s"}' });
+    expect(await (await post('/api/mod/inbox')).json()).toEqual({ messages: [] });
+    expect((await post('/api/mod/inbox/ack')).status).toBe(200);
+    expect(vistos).toEqual([]);
+    expect((await post('/api/permissions')).status).toBe(200);
+    expect(vistos).toEqual(['/api/permissions']);
+  });
 });

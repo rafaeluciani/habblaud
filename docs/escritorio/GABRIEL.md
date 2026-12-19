@@ -11,7 +11,12 @@ cada passo em português simples:
 1. `git clone -b escritorio https://github.com/rafaeluciani/habblaud.git ~/agencia-escritorio/habblaud` e
    `cd ~/agencia-escritorio/habblaud && npm ci`.
 2. Crie `~/.habblaud/mensageiro.json` com `{ "servidor": "https://SEU-DOMINIO", "maquina": "gabriel", "token": "SEGREDO" }`
-   e `chmod 600` nele.
+   e `chmod 600` nele. Opcional, no mesmo arquivo:
+   - `"pastas": ["ecom-bodysculpt", "resulta"]`: só sobem as conversas do Claude abertas nessas pastas (ou em
+     subpastas delas). Vale o nome da pasta ou o caminho completo (`~/ecom-bodysculpt`). Sem a linha, sobem todas.
+     Se alguma conversa de fora já tinha subido, o Mensageiro apaga do servidor no ciclo seguinte.
+   - `"recados": false`: ninguém no painel consegue digitar nas suas sessões; as aprovações de permissão continuam.
+   Exemplo: `{ "servidor": "...", "maquina": "gabriel", "token": "...", "pastas": ["ecom-bodysculpt"], "recados": false }`
 3. Rode `npm run mensageiro:install` e depois `npm run mensageiro:status`; me mostre a saída.
 4. Rode `npm run usage:install` (barra de uso do plano no painel).
 5. Confira `tail -20 ~/.habblaud/mensageiro.log`: deve dizer "Mensageiro ligado". Se aparecer 401, o token está errado.

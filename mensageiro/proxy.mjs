@@ -84,6 +84,13 @@ export function criarProxy({ config, porta = config.porta, fetchImpl = fetch, lo
       res.end(JSON.stringify({ error: 'o Mensageiro só repassa as rotas dos hooks (permissões, inbox, summary)' }));
       return;
     }
+    // "recados": false em mensageiro.json: a caixa de recados responde vazia aqui mesmo, sem perguntar ao servidor.
+    // Assim ninguém no painel consegue digitar nas sessões deste Mac; as aprovações de permissão seguem normais.
+    if (config.recados === false && /^\/api\/mod\/inbox(\/ack)?$/.test(url.pathname)) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(url.pathname.endsWith('/ack') ? { ok: true } : { messages: [] }));
+      return;
+    }
     // Hook desistiu (fechou a conexão): cancela a chamada ao servidor, que assim larga o /wait na hora.
     const ctrl = new AbortController();
     let clienteSaiu = false;

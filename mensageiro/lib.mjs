@@ -83,6 +83,49 @@ export function validateConfig(raw) {
   if (typeof proxy !== 'boolean') errors.push('proxy: true ou false');
   const porta = raw.porta === undefined ? 4747 : raw.porta;
   if (!Number.isInteger(porta) || porta < 1 || porta > 65535) errors.push('porta: número entre 1 e 65535');
+  let pastas;
+  if (raw.pastas !== undefined) {
+    if (!Array.isArray(raw.pastas) || !raw.pastas.length || raw.pastas.some((x) => typeof x !== 'string' || !x.trim())) {
+      errors.push('pastas: lista de nomes de pasta, ex.: ["ecom-bodysculpt"] (ou tire a linha para mandar todas)');
+    } else {
+      pastas = raw.pastas.map((x) => x.trim().replace(/\/+$/, ''));
+      for (const x of pastas) {
+        if (x.includes('/') && !x.startsWith('/') && !x.startsWith('~/')) errors.push(`pastas: "${x}" precisa ser só o nome da pasta ou o caminho completo (/Users/... ou ~/...)`);
+      }
+    }
+  }
+  const recados = raw.recados === undefined ? true : raw.recados;
+  if (typeof recados !== 'boolean') errors.push('recados: true ou false');
   if (errors.length) return { errors };
-  return { config: { servidor, maquina, token, proxy, porta } };
+  return { config: { servidor, maquina, token, proxy, porta, recados, ...(pastas ? { pastas } : {}) } };
+}
+
+/**
+ * A pasta de trabalho (cwd) de uma conversa está na lista `pastas`? Item com caminho (/... ou ~/...) vale para a pasta
+ * e tudo dentro dela; item só com nome vale para qualquer pasta com esse nome no caminho (ex.: "ecom-bodysculpt" pega
+ * /Users/g/ecom-bodysculpt e /Users/g/ecom-bodysculpt/loja). Sem lista = tudo passa.
+ */
+export function pastaPermitida(cwd, pastas, home) {
+  if (!pastas) return true;
+  if (typeof cwd !== 'string' || !cwd) return false;
+  const limpo = cwd.replace(/\/+$/, '');
+  const partes = limpo.split('/');
+  for (const item of pastas) {
+    if (item.startsWith('/') || item.startsWith('~/')) {
+      const abs = item.startsWith('~/') ? `${home.replace(/\/+$/, '')}/${item.slice(2)}` : item;
+      if (limpo === abs || limpo.startsWith(`${abs}/`)) return true;
+    } else if (partes.includes(item)) return true;
+  }
+  return false;
+}
+
+/** Acha o primeiro "cwd" num pedaço de transcript (.jsonl) ou registro de sessão. undefined = ainda não tem. */
+export function cwdDoTexto(texto) {
+  const m = /"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(texto);
+  if (!m) return undefined;
+  try {
+    return JSON.parse(`"${m[1]}"`);
+  } catch {
+    return undefined;
+  }
 }
