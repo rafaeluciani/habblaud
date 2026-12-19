@@ -1,8 +1,9 @@
 // mensageiro/proxy.test.ts
 import http from 'node:http';
+import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ROTAS, TIMEOUT_MS, criarProxy, rotaPermitida } from './proxy.mjs';
+import { ROTAS, TIMEOUT_MS, criarProxy, hostLocal, rotaPermitida } from './proxy.mjs';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => { while (cleanups.length) cleanups.pop()!(); });
@@ -60,5 +61,92 @@ describe('criarProxy', () => {
     cleanups.push(() => morto.parar());
     const r2 = await fetch(`http://127.0.0.1:${port2}/api/permissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     expect(r2.status).toBe(502);
+  });
+
+  /** Requisição crua pelo http do Node, para poder mandar Host/Origin à vontade (o fetch não deixa trocar o Host). */
+  function pedir(port: number, opts: { method?: string; path: string; headers?: Record<string, string>; body?: string }) {
+    return new Promise<{ status: number; body: string }>((ok, falha) => {
+      const req = http.request({ host: '127.0.0.1', port, method: opts.method ?? 'GET', path: opts.path, headers: opts.headers }, (res) => {
+        let body = '';
+        res.on('data', (c) => (body += c));
+        res.on('end', () => ok({ status: res.statusCode ?? 0, body }));
+      });
+      req.on('error', falha);
+      req.end(opts.body);
+    });
+  }
+
+  it('PRX-04 porta ocupada: iniciar() rejeita com EADDRINUSE', async () => {
+    const ocupante = http.createServer();
+    await new Promise<void>((ok) => ocupante.listen(0, '127.0.0.1', ok));
+    cleanups.push(() => ocupante.close());
+    const porta = (ocupante.address() as AddressInfo).port;
+    const proxy = criarProxy({ config: { servidor: 'http://127.0.0.1:9', maquina: 'rafael', token: 'seg', proxy: true, porta }, porta, log: () => {} });
+    await expect(proxy.iniciar()).rejects.toMatchObject({ code: 'EADDRINUSE' });
+  });
+
+  it('PRX-05 alvo malformado: 400, sem derrubar o processo; o proxy segue atendendo', async () => {
+    let chamadas = 0;
+    const servidor = await fakeServer((_req, res) => { chamadas++; res.end('{}'); });
+    const proxy = criarProxy({ config: { servidor, maquina: 'rafael', token: 'seg', proxy: true, porta: 0 }, porta: 0, log: () => {} });
+    const port = await proxy.iniciar();
+    cleanups.push(() => proxy.parar());
+    const rejeicoes: unknown[] = [];
+    const ouvir = (e: unknown) => rejeicoes.push(e);
+    process.on('unhandledRejection', ouvir);
+    cleanups.push(() => process.off('unhandledRejection', ouvir));
+    const resposta = await new Promise<string>((ok, falha) => {
+      const sock = net.connect(port, '127.0.0.1', () => sock.write('GET http://[ HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n'));
+      let dados = '';
+      sock.on('data', (c) => (dados += c));
+      sock.on('end', () => ok(dados));
+      sock.on('error', falha);
+    });
+    expect(resposta.startsWith('HTTP/1.1 400')).toBe(true);
+    const r = await fetch(`http://127.0.0.1:${port}/api/mod/inbox`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    expect(r.status).toBe(200);
+    expect(chamadas).toBe(1);
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(rejeicoes).toEqual([]);
+  });
+
+  it('PRX-06 Host de fora, Origin presente ou POST sem JSON: recusa sem tocar no servidor', async () => {
+    for (const h of ['127.0.0.1', '127.0.0.1:4747', 'localhost:4747', '[::1]:4747', 'algo.localhost']) expect(hostLocal(h), h).toBe(true);
+    for (const h of ['evil.example', 'evil.example:4747', '192.168.0.10:4747', '[::1', 'localhost:99999']) expect(hostLocal(h), h).toBe(false);
+    expect(hostLocal(undefined)).toBe(true);
+    let chamadas = 0;
+    const servidor = await fakeServer((_req, res) => { chamadas++; res.end('{}'); });
+    const proxy = criarProxy({ config: { servidor, maquina: 'rafael', token: 'seg', proxy: true, porta: 0 }, porta: 0, log: () => {} });
+    const port = await proxy.iniciar();
+    cleanups.push(() => proxy.parar());
+    expect((await pedir(port, { path: '/api/mod/inbox', headers: { Host: 'evil.example' } })).status).toBe(403);
+    expect((await pedir(port, { path: '/api/mod/summary', headers: { Host: 'evil.example:4747' } })).status).toBe(403);
+    expect((await pedir(port, { method: 'POST', path: '/api/permissions', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` }, body: '{}' })).status).toBe(403);
+    expect((await pedir(port, { path: '/api/mod/inbox', headers: { Origin: 'http://evil.example' } })).status).toBe(403);
+    expect((await pedir(port, { method: 'POST', path: '/api/permissions', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status).toBe(415);
+    expect(chamadas).toBe(0);
+    expect((await pedir(port, { method: 'POST', path: '/api/permissions', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: '{}' })).status).toBe(200);
+    expect(chamadas).toBe(1);
+  });
+
+  it('PRX-07 hook desistiu do /wait: a chamada ao servidor é cancelada', async () => {
+    let fechou!: () => void;
+    const servidorViuFechar = new Promise<void>((ok) => (fechou = ok));
+    let chegou!: () => void;
+    const servidorRecebeu = new Promise<void>((ok) => (chegou = ok));
+    const servidor = await fakeServer((req, res) => {
+      res.on('close', () => fechou());
+      chegou();
+      void req;
+    });
+    const proxy = criarProxy({ config: { servidor, maquina: 'rafael', token: 'seg', proxy: true, porta: 0 }, porta: 0, log: () => {} });
+    const port = await proxy.iniciar();
+    cleanups.push(() => proxy.parar());
+    const ctrl = new AbortController();
+    const pendente = fetch(`http://127.0.0.1:${port}/api/permissions/abc/wait?timeout=25`, { signal: ctrl.signal }).catch(() => 'abortado');
+    await servidorRecebeu;
+    ctrl.abort();
+    expect(await pendente).toBe('abortado');
+    await servidorViuFechar;
   });
 });
