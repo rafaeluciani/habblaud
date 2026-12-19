@@ -10,6 +10,7 @@ import { DEMO_COMMANDS, DEMO_FILES } from '../../../shared/demo/composer';
 import { rankFiles } from '../../../shared/messages';
 import { DemoSimulator } from '../../../shared/demo/simulator';
 import { tr } from '../../../shared/i18n';
+import { NotesBoardModel, type NoteResult, type NotesBoard } from '../../../shared/notes';
 
 export type ConnectionState = 'connecting' | 'open' | 'closed' | 'mock';
 
@@ -22,6 +23,8 @@ export interface StoreEvents {
   connection: ConnectionState;
   /** O servidor está servindo outro build do cliente: esta página está desatualizada. Emitido uma vez. */
   update: { build: string; current: string };
+  /** O quadro de recados por sala mudou (o quadro inteiro; ver shared/notes.ts). */
+  notes: NotesBoard;
 }
 
 /**
@@ -92,6 +95,8 @@ export class OfficeStore {
   /** Feed global, do mais antigo para o mais recente. */
   feed: FeedItem[] = [];
   connection: ConnectionState = 'connecting';
+  /** Quadro de recados por sala (chega pelo SSE, evento `notes`). */
+  notes: NotesBoard = {};
   readonly mock: boolean;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -387,6 +392,62 @@ export class OfficeStore {
     return (await res.json()) as OutboxMessage;
   }
 
+  /**
+   * Recados da sala (POST /api/notes, /api/notes/done, /api/notes/delete). O quadro novo chega pelo SSE (evento
+   * `notes`), para quem fez e para quem só está olhando. Devolve o motivo da recusa, ou undefined quando deu certo. No
+   * ?mock=1 nada sai da página: o quadro é o de memória (mesmas regras do servidor).
+   */
+  async addNote(room: string, text: string): Promise<string | undefined> {
+    return this.noteRequest('/api/notes', { room, text }, (m) => m.add(room, text, 'ana'));
+  }
+
+  async setNoteDone(room: string, id: string, done: boolean): Promise<string | undefined> {
+    return this.noteRequest('/api/notes/done', { room, id, done }, (m) => m.setDone(room, id, done, 'ana'));
+  }
+
+  async removeNote(room: string, id: string): Promise<string | undefined> {
+    return this.noteRequest('/api/notes/delete', { room, id }, (m) => m.remove(room, id));
+  }
+
+  private async noteRequest(url: string, body: object, mock: (m: NotesBoardModel) => NoteResult): Promise<string | undefined> {
+    if (this.mock) {
+      const r = mock(this.mockNotes);
+      if ('error' in r) return r.reason;
+      this.applyNotes(this.mockNotes.all());
+      return undefined;
+    }
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (res.ok) return undefined;
+      let error: unknown;
+      try {
+        error = ((await res.json()) as { error?: unknown }).error;
+      } catch {
+        // resposta sem JSON (ex.: guard): mensagem padrão
+      }
+      return typeof error === 'string' ? error : tr('erro {0}', [res.status]);
+    } catch {
+      return tr('Sem conexão com o Habblaud.');
+    }
+  }
+
+  /** Quadro de recados do ?mock=1 (só na memória desta página). */
+  private mockNotes = new NotesBoardModel();
+
+  /** Quadro que chegou (do SSE ou do ?mock=1): passa pelas mesmas regras antes de ir para a tela. */
+  private applyNotes(raw: unknown): void {
+    const clean = new NotesBoardModel();
+    clean.replace(raw);
+    this.notes = clean.all();
+    this.emit('notes', this.notes);
+  }
+
   /** Mensagens do ?mock=1 (entregues pelo simulador depois de ~1 s). */
   private mockOutbox = new Map<string, OutboxMessage>();
   private mockSeq = 0;
@@ -526,6 +587,11 @@ export class OfficeStore {
       const n = this.parse<Notice>(ev, 'aviso');
       if (n) this.emit('notice', n);
     });
+    es.addEventListener('notes', (ev) => {
+      if (!current()) return;
+      const board = this.parse<NotesBoard>(ev, 'recados');
+      if (board) this.applyNotes(board);
+    });
   }
 
   private closeSource(): void {
@@ -563,6 +629,7 @@ export class OfficeStore {
     const sim = new DemoSimulator(mockOptionsFrom(this.search));
     this.mockSim = sim;
     this.applySnapshot(sim.snapshot());
+    this.seedMockNotes();
     this.mockTimer = setInterval(() => {
       const now = Date.now();
       const r = sim.tick(now);
@@ -570,5 +637,22 @@ export class OfficeStore {
       this.applyFeed(r.feed);
       r.notices.forEach((n) => this.emit('notice', n));
     }, 250);
+  }
+
+  /** Recados de exemplo no ?mock=1, nas duas primeiras salas (para a lista não aparecer vazia na demonstração). */
+  private seedMockNotes(): void {
+    const rooms = this.snapshot?.rooms ?? [];
+    const [a, b] = rooms;
+    const now = Date.now();
+    const seed = new NotesBoardModel(() => now - 40 * 60_000);
+    if (a) {
+      seed.add(a.id, tr('Conferir o pixel na página nova antes de soltar a campanha'), 'ana');
+      const r = seed.add(a.id, tr('Mandar o relatório da semana para o cliente'), 'bruno');
+      if ('note' in r) seed.setDone(a.id, r.note.id, true, 'ana');
+    }
+    if (b) seed.add(b.id, tr('Revisar o texto do e-mail de boas-vindas'), 'bruno');
+    this.mockNotes = new NotesBoardModel();
+    this.mockNotes.replace(seed.all());
+    this.applyNotes(this.mockNotes.all());
   }
 }

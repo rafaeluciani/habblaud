@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanNoteText, NOTE_ROOMS_MAX, NOTE_TEXT_MAX, NOTES_PER_ROOM_MAX, type NotesBoard } from '../../shared/notes';
-import { parseAllow } from '../http/remote';
+import { cleanNoteText, NOTE_AUTHOR_RE, NOTE_ROOMS_MAX, NOTE_TEXT_MAX, NOTES_PER_ROOM_MAX, type NotesBoard } from '../../shared/notes';
+import { parseAllow, REMOTE_USER_RE } from '../http/remote';
 import { NotesStore } from './store';
 
 function memory(): NotesStore {
@@ -131,6 +131,10 @@ describe('NotesStore', () => {
     const ausente = new NotesStore(join(tmp(), 'nada.json'));
     ausente.load();
     expect(ausente.all()).toEqual({});
+  });
+
+  it('o autor aceito é o mesmo formato do usuário do painel', () => {
+    expect(NOTE_AUTHOR_RE.source).toBe(REMOTE_USER_RE.source);
   });
 
   it('HABBLAUD_REMOTE_ALLOW aceita "notes"', () => {

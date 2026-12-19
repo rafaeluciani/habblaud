@@ -300,8 +300,12 @@ el `openssl` tiene que estar en el PATH (sirve el de Git for Windows: `C:\Progra
 - **Dirección propia** (p. ej., `meuclaude.home`): entra en el certificado, pero el celular solo la encuentra con una
   entrada en el DNS del router que apunte a la IP de la computadora. `<nome>.local` funciona sin configurar nada.
 - **Qué puede hacer el celular:** por defecto, aprobar y rechazar solicitudes de permiso. `HABBLAUD_REMOTE_ALLOW` en
-  el `.env` acepta `permissions`, `messages`, `terminal` y `spawn`, separados por comas, o `none` (solo ver). La
+  el `.env` acepta `permissions`, `messages`, `terminal`, `spawn` y `notes`, separados por comas, o `none` (solo ver). La
   terminal interactiva nunca funciona desde el celular.
+- **Notas de la sala:** cada sala tiene una pequeña lista de pendientes compartida (la línea "Notas" bajo el nombre de
+  la sala): añadir, marcar como hecho y borrar, con quién la escribió y cuándo. Se guarda en el servidor
+  (`<carpeta de datos>/notes.json`). Desde el celular, todo inicio de sesión lee; escribir necesita `notes` en
+  `HABBLAUD_REMOTE_ALLOW`.
 - **Entregas** (celular, con `terminal` permitido): el botón de la cajita en la barra superior lista lo que terminó
   cada agente, con un resumen y adjuntos (capturas de pantalla, PDFs, archivos que envió) que se abren con un toque.
 - **Nuevo agente** (el botón **+**): inicia una sesión de Claude Code en segundo plano en la computadora (`claude --bg`,
@@ -970,7 +974,7 @@ Todo funciona sin configurar nada. Si necesitas ajustar algo, usa variables de e
 | `HABBLAUD_TERMINAL` | activada (solo con acceso local) | `0` desactiva la terminal, responder y enviar mensajes desde la oficina y el editor de personajes. Con el puerto expuesto ya quedan desactivados, sin opción de activarlos. |
 | `HABBLAUD_PTY` | desactivada | `1` activa la terminal interactiva (abrir, tomar el control y cerrar sesiones de Claude Code desde la oficina; solo con acceso local y fuera de Docker) y **Nuevo agente** (también en Docker, a través de `npm run codex:bridge`). Lee el aviso en [Privacidad y seguridad](#privacidad-y-seguridad). |
 | `HABBLAUD_CLAUDE_BIN` | `claude` del PATH | El ejecutable de Claude Code que ejecutan la terminal interactiva y Nuevo agente. |
-| `HABBLAUD_REMOTE_ALLOW` | `permissions` | Lo que puede hacer el [celular con inicio de sesión](#celular-con-inicio-de-sesión-y-https-aprobar-solicitudes): `permissions`, `messages`, `terminal`, `spawn` (separados por comas) o `none`. Las demás `HABBLAUD_REMOTE_*` las escribe `npm run remote:setup`. |
+| `HABBLAUD_REMOTE_ALLOW` | `permissions` | Lo que puede hacer el [celular con inicio de sesión](#celular-con-inicio-de-sesión-y-https-aprobar-solicitudes): `permissions`, `messages`, `terminal`, `spawn`, `notes` (separados por comas) o `none`. Las demás `HABBLAUD_REMOTE_*` las escribe `npm run remote:setup`. |
 | `HABBLAUD_REMOTE_TRUST_PROXY` | — | IPs (separadas por comas) del proxy inverso delante del puerto remoto, para que el freno del inicio de sesión use `X-Forwarded-For` y la cookie lleve `Secure` con `X-Forwarded-Proto: https`. Sin ella ambos encabezados se ignoran. |
 | `HABBLAUD_MENSAGENS` | activados (con la terminal) | `0` desactiva solo los mensajes desde la oficina (el cuadro en la terminal y en los detalles del agente). |
 | `HABBLAUD_CODEX` | activado | `0` desactiva Codex en la oficina. |

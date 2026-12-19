@@ -16,8 +16,17 @@ describe('access', () => {
   it('com resposta: vale o que o servidor disse (celular logado aprovando)', async () => {
     const body = { remote: true, local: false, permissions: true, messages: false, terminal: false, spawn: false };
     const ok = (() => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))) as unknown as typeof fetch;
-    expect(await loadAccess(ok)).toEqual(body);
+    expect(await loadAccess(ok)).toEqual({ ...body, notes: false });
     expect(access().permissions).toBe(true);
+  });
+  it('recados: só com notes === true do servidor; sem resposta, só o próprio computador', async () => {
+    expect(fallbackAccess('localhost').notes).toBe(true);
+    expect(fallbackAccess('192.168.1.10').notes).toBe(false);
+    const body = { remote: true, local: false, permissions: true, messages: false, terminal: false, spawn: false, notes: true };
+    const ok = (() => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))) as unknown as typeof fetch;
+    expect((await loadAccess(ok)).notes).toBe(true);
+    const odd = (() => Promise.resolve(new Response(JSON.stringify({ ...body, notes: 'sim' }), { status: 200 }))) as unknown as typeof fetch;
+    expect((await loadAccess(odd)).notes).toBe(false);
   });
   it('reler o acesso avisa só quando muda (terminal liberado com a página do celular aberta)', async () => {
     const base = { remote: true, local: false, permissions: true, messages: true, terminal: false, spawn: true };

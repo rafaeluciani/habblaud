@@ -13,6 +13,8 @@ import { ICONS } from './icons';
 import { groupRooms, needsYouAgents, roomPathHint, subLevels, type AgentNode, type RoomGroup } from './model';
 import { installHintText, isIos, showInstallHint } from './mobile';
 import { PushCard } from './push-card';
+import { RoomNotes } from './notes';
+import { access } from '../net/access';
 import { focusPermission } from './permission';
 import { officeIsEmpty } from './overlays';
 import { createAgentRow, updateAgentRow } from './rows';
@@ -29,6 +31,8 @@ interface RoomRefs {
   tasksBar: HTMLElement;
   tasksText: HTMLElement;
   nodes: KeyedList<AgentNode>;
+  /** Recados da sala (ui/notes.ts). */
+  notes: RoomNotes;
 }
 
 interface NodeRefs {
@@ -81,6 +85,8 @@ export class Sidebar implements UiComponent {
   private standalone: boolean;
   /** Agente destacado no mapa pelo mouse em cima do cartão. */
   private hovered: string | null = null;
+  /** Salas com os recados abertos (só nesta página). */
+  private openNotes = new Set<string>();
 
   constructor(private ctx: UiContext) {
     this.input = h('input', {
@@ -128,6 +134,8 @@ export class Sidebar implements UiComponent {
       },
     });
 
+    // Recado novo (de quem está olhando ou do outro lado): redesenha a lista.
+    ctx.store.on('notes', () => ctx.invalidate());
     this.scroller = h('div', { class: 'ui-side__scroll' });
     this.needsCount = h('span', { class: 'ui-needs__count' });
     const needsItems = h('ul', { class: 'ui-needs__list' });
@@ -334,7 +342,8 @@ export class Sidebar implements UiComponent {
       // Sem tema: mantém a cor padrão do CSS.
     }
     const agentsEl = h('ul', { class: 'ui-nodes' });
-    const section = h('section', { class: 'ui-room', role: 'listitem' }, head, agentsEl);
+    const notes = new RoomNotes(this.ctx, this.openNotes);
+    const section = h('section', { class: 'ui-room', role: 'listitem' }, head, notes.el, agentsEl);
     const accs = new KeyedList<AccountInfo | string>(accsEl, {
       animate: false,
       key: (a) => (typeof a === 'string' ? a : a.id),
@@ -346,7 +355,7 @@ export class Sidebar implements UiComponent {
       create: (n) => this.createNode(n),
       update: (el, n) => this.updateNode(el, n),
     });
-    this.roomRefs.set(section, { head, name, count, path, accs, tasks, tasksBar, tasksText, nodes });
+    this.roomRefs.set(section, { head, name, count, path, accs, tasks, tasksBar, tasksText, nodes, notes });
     return section;
   }
 
@@ -368,6 +377,10 @@ export class Sidebar implements UiComponent {
     r.head.classList.toggle('is-selected', selected);
     setAttr(r.head, 'aria-current', selected ? 'true' : null);
     section.classList.toggle('is-empty', present === 0);
+    const notes = this.ctx.store.notes[g.room.id] ?? [];
+    r.notes.update(g.room.id, notes, access().notes === true);
+    // Sala sem ninguém mas com recado pendente: o recado continua legível (a sala apagada vale só para o cabeçalho).
+    section.classList.toggle('has-notes', notes.some((n) => !n.done));
 
     const t = g.tasks;
     setHidden(r.tasks, t.total === 0);

@@ -12,6 +12,12 @@ do meio (0.**3**.0).
 
 ### Adicionado
 
+- **Recados da sala**: cada sala da lista ganhou uma linha "Recados" logo embaixo do nome. Tocando nela abre uma
+  listinha de pendências compartilhada entre quem usa o painel: escrever um recado, marcar como feito e apagar. Cada
+  recado mostra quem escreveu (a sigla e a cor da conta, como "R" e "G") e há quanto tempo. Quando alguém mexe, a
+  lista muda na hora para todo mundo que está olhando. No celular, tudo tem tamanho de dedo. Pelo painel com login,
+  todo mundo lê; para escrever, o servidor precisa ter `notes` em `HABBLAUD_REMOTE_ALLOW` (o exemplo de configuração
+  do escritório já traz).
 - **Cartão "Avisos neste celular"**: no celular, o topo da lista tem um botão "Ativar avisos neste celular" que liga
   os avisos com um toque e, depois, oferece "Mandar um aviso de teste". No iPhone aberto pelo navegador, o cartão
   explica que os avisos só funcionam depois de adicionar o RAFAGA à Tela de Início. Fechado, não volta (o botão

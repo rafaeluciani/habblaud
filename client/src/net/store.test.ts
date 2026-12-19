@@ -363,3 +363,69 @@ describe('caixa de mensagem no modo demonstração', () => {
     expect(await store.projectFiles('qualquer', 'zzz')).toEqual([]);
   });
 });
+
+describe('recados da sala (store)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('o quadro chega pelo SSE (evento notes), limpo, e avisa quem escuta', () => {
+    const sources: FakeSource[] = [];
+    const store = new OfficeStore({
+      eventSource: () => {
+        const s = new FakeSource();
+        sources.push(s);
+        return s;
+      },
+    });
+    const seen: unknown[] = [];
+    store.on('notes', (b) => seen.push(b));
+    store.connect();
+    sources[0].open();
+    sources[0].fire('notes', { sala: [{ id: 'a', text: ' oi\n', at: 1, by: 'rafael' }, { id: 'b', text: 3, at: 1 }] });
+    expect(store.notes).toEqual({ sala: [{ id: 'a', text: 'oi', at: 1, by: 'rafael' }] });
+    expect(seen).toHaveLength(1);
+    store.disconnect();
+  });
+
+  it('adicionar, marcar e apagar: POST JSON; devolve o erro do servidor; sem conexão vira mensagem', async () => {
+    const fetchMock = vi.fn(async () => new Response('{"note":{}}', { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new OfficeStore();
+    expect(await store.addNote('sala', 'Subir o pixel')).toBeUndefined();
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/notes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"room":"sala","text":"Subir o pixel"}',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    fetchMock.mockResolvedValueOnce(new Response('{"error":"recados bloqueados"}', { status: 403 }));
+    expect(await store.setNoteDone('sala', 'n1', true)).toBe('recados bloqueados');
+    expect((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body).toBe('{"room":"sala","id":"n1","done":true}');
+    fetchMock.mockResolvedValueOnce(new Response('nada', { status: 415 }));
+    expect(await store.removeNote('sala', 'n1')).toBe('erro 415');
+    fetchMock.mockRejectedValueOnce(new TypeError('failed to fetch'));
+    expect(await store.removeNote('sala', 'n1')).toBe('Sem conexão com o Habblaud.');
+  });
+
+  it('no modo demonstração: recados de exemplo e um quadro na memória, sem rede', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const store = new OfficeStore({ mock: true, search: '?mock=1&seed=1' });
+    store.connect();
+    try {
+      const room = store.snapshot!.rooms[0].id;
+      expect(store.notes[room].length).toBeGreaterThan(0);
+      expect(await store.addNote(room, 'Novo')).toBeUndefined();
+      const added = store.notes[room].find((n) => n.text === 'Novo')!;
+      expect(added.by).toBe('ana');
+      expect(await store.setNoteDone(room, added.id, true)).toBeUndefined();
+      expect(store.notes[room].find((n) => n.id === added.id)?.done).toBeTruthy();
+      expect(await store.removeNote(room, added.id)).toBeUndefined();
+      expect(await store.removeNote(room, added.id)).toMatch(/não encontrado/);
+      expect(await store.addNote(room, '   ')).toMatch(/vazio/);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      store.disconnect();
+    }
+  });
+});

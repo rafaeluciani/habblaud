@@ -12420,3 +12420,258 @@ html.is-replay #world {
     mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
 }
+
+/* Recados da sala (ui/notes.ts): linha "Recados · N pendentes" entre o cabeçalho da sala e os agentes; aberta, a
+   listinha compartilhada com marcar feito, apagar e a caixa de adicionar. No celular, alvos de 40+ px. */
+.ui-room.is-empty.has-notes {
+  opacity: 1;
+}
+
+.ui-room.is-empty.has-notes > .ui-room__head,
+.ui-room.is-empty.has-notes > .ui-nodes {
+  opacity: 0.55;
+}
+
+.ui-notes {
+  margin: 0 8px 6px 14px;
+}
+
+.ui-notes__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--ui-line-strong);
+  color: var(--ui-faint);
+  font: 600 11.5px/1.2 var(--font-ui);
+  text-align: left;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.ui-notes__toggle:hover {
+  background: var(--ui-bg-hover);
+  color: var(--ui-text);
+}
+
+.ui-notes.has-pending > .ui-notes__toggle {
+  border-style: solid;
+  border-color: rgba(255, 181, 71, 0.45);
+  background: rgba(255, 181, 71, 0.08);
+  color: #ffd391;
+}
+
+.ui-notes__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-notes__chev {
+  display: inline-grid;
+  width: 12px;
+  height: 12px;
+  transition: transform 0.15s;
+}
+
+.ui-notes__chev > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ui-notes.is-open .ui-notes__chev {
+  transform: rotate(180deg);
+}
+
+.ui-notes__panel {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui-notes__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-notes__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 4px 6px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--ui-bg-soft);
+  border: 1px solid var(--ui-line);
+}
+
+.ui-notes__check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 5px;
+  border: 1.5px solid var(--ui-line-strong);
+  color: transparent;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.ui-notes__check > svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ui-notes__check:not(:disabled):hover {
+  border-color: var(--st-working);
+}
+
+.ui-notes__item.is-done .ui-notes__check {
+  border-color: var(--st-working);
+  background: var(--st-working);
+  color: #12151d;
+}
+
+.ui-notes__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ui-notes__text {
+  margin: 0;
+  font: 500 12.5px/1.35 var(--font-ui);
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ui-notes__item.is-done .ui-notes__text {
+  color: var(--ui-faint);
+  text-decoration: line-through;
+}
+
+.ui-notes__meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 11px/1.2 var(--font-ui);
+  color: var(--ui-faint);
+}
+
+.ui-notes__del {
+  flex: none;
+  opacity: 0.7;
+}
+
+.ui-notes__del:hover {
+  opacity: 1;
+}
+
+.ui-notes__form {
+  display: flex;
+  gap: 6px;
+}
+
+.ui-notes__input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--ui-line-strong);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--ui-text);
+  font: 13px var(--font-ui);
+}
+
+.ui-notes__input:focus {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -1px;
+}
+
+.ui-notes__add {
+  height: 30px;
+  flex: none;
+}
+
+.ui-notes__error {
+  margin: 0;
+  font: 12px/1.3 var(--font-ui);
+  color: var(--lv-crit);
+}
+
+.ui-notes__hint {
+  margin: 0;
+  font: 11px/1.3 var(--font-ui);
+  color: var(--ui-faint);
+}
+
+.ui-notes.is-busy {
+  cursor: progress;
+}
+
+.ui-notes.is-busy button,
+.ui-notes.is-busy input {
+  pointer-events: none;
+}
+
+/* Celular / tela de toque: tudo do tamanho do dedo (e 16 px na caixa, para o iPhone não dar zoom ao focar). */
+@media (max-width: 600px), (hover: none) {
+  .ui-notes__toggle {
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 13.5px;
+  }
+
+  .ui-notes__item {
+    align-items: center;
+    padding: 4px 2px 4px 4px;
+  }
+
+  .ui-notes__check {
+    width: 34px;
+    height: 34px;
+    margin: 0;
+    border-radius: 8px;
+  }
+
+  .ui-notes__check > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ui-notes__text {
+    font-size: 14.5px;
+  }
+
+  .ui-notes__meta {
+    font-size: 12px;
+  }
+
+  .ui-notes__del {
+    width: 40px;
+    height: 40px;
+    opacity: 0.85;
+  }
+
+  .ui-notes__input,
+  .ui-notes__add {
+    height: 42px;
+    font-size: 16px;
+  }
+
+  .ui-notes__add {
+    padding: 0 14px;
+  }
+}
