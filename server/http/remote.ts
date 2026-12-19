@@ -42,6 +42,37 @@ export interface RemoteTls {
   caFile: string;
 }
 
+export interface RemoteUser {
+  passwordHash: PasswordHash;
+  /** Texto do hash como veio do ambiente (entra na chave das sessões desse usuário). */
+  passwordHashText: string;
+}
+
+const USER_RE = /^[A-Za-z0-9_.-]{1,32}$/;
+
+/**
+ * HABBLAUD_REMOTE_USERS="usuario:hash,usuario:hash". O nome vai até o PRIMEIRO ":" (o hash também tem ":").
+ * `invalid` traz só o nome de cada entrada recusada (nunca o hash), para o aviso no log.
+ */
+export function parseRemoteUsers(raw: string | undefined): { users: Map<string, RemoteUser>; invalid: string[] } {
+  const users = new Map<string, RemoteUser>();
+  const invalid: string[] = [];
+  for (const part of (raw ?? '').split(',')) {
+    const entry = part.trim();
+    if (!entry) continue;
+    const i = entry.indexOf(':');
+    const name = i < 0 ? entry : entry.slice(0, i).trim();
+    const text = i < 0 ? '' : entry.slice(i + 1).trim();
+    const passwordHash = parsePasswordHash(text);
+    if (!USER_RE.test(name) || !passwordHash || users.has(name)) {
+      invalid.push(name);
+      continue;
+    }
+    users.set(name, { passwordHash, passwordHashText: text });
+  }
+  return { users, invalid };
+}
+
 export interface RemoteConfig {
   port: number;
   host: string;
@@ -49,6 +80,8 @@ export interface RemoteConfig {
   passwordHash: PasswordHash;
   /** Texto do hash como veio do ambiente (entra na chave das sessões). */
   passwordHashText: string;
+  /** Todos os logins do painel (HABBLAUD_REMOTE_USERS mais o legado HABBLAUD_REMOTE_USER). `user` é o primeiro deles. */
+  users: ReadonlyMap<string, RemoteUser>;
   allow: ReadonlySet<RemoteFeature>;
   /** Proxies (IPs exatos) em que o X-Forwarded-For e o X-Forwarded-Proto valem; vazio = nenhum (HABBLAUD_REMOTE_TRUST_PROXY). */
   trustProxy: ReadonlySet<string>;
@@ -82,11 +115,26 @@ export function parseRemoteConfig(
   const user = env.HABBLAUD_REMOTE_USER?.trim() ?? '';
   const hashText = env.HABBLAUD_REMOTE_PASSWORD_HASH?.trim() ?? '';
   const plain = env.HABBLAUD_REMOTE_PASSWORD ?? '';
-  if (!user && !hashText && !plain) return {};
-  if (plain && !hashText) return { warning: tr('acesso remoto desligado: senha em texto puro (HABBLAUD_REMOTE_PASSWORD) não é aceita; rode npm run remote:setup') };
-  if (!user || !hashText) return { warning: tr('acesso remoto desligado: faltam HABBLAUD_REMOTE_USER e HABBLAUD_REMOTE_PASSWORD_HASH; rode npm run remote:setup') };
-  const passwordHash = parsePasswordHash(hashText);
-  if (!passwordHash) return { warning: tr('acesso remoto desligado: HABBLAUD_REMOTE_PASSWORD_HASH inválido; rode npm run remote:setup') };
+  const usersRaw = env.HABBLAUD_REMOTE_USERS?.trim() ?? '';
+  if (!user && !hashText && !plain && !usersRaw) return {};
+  if (plain && !hashText && !usersRaw) return { warning: tr('acesso remoto desligado: senha em texto puro (HABBLAUD_REMOTE_PASSWORD) não é aceita; rode npm run remote:setup') };
+  const users = new Map<string, RemoteUser>();
+  if (user || hashText) {
+    if (!user || !hashText) return { warning: tr('acesso remoto desligado: faltam HABBLAUD_REMOTE_USER e HABBLAUD_REMOTE_PASSWORD_HASH; rode npm run remote:setup') };
+    const passwordHash = parsePasswordHash(hashText);
+    if (!passwordHash) return { warning: tr('acesso remoto desligado: HABBLAUD_REMOTE_PASSWORD_HASH inválido; rode npm run remote:setup') };
+    users.set(user, { passwordHash, passwordHashText: hashText });
+  }
+  if (usersRaw) {
+    const parsed = parseRemoteUsers(usersRaw);
+    // Só os nomes entram no aviso (nunca o hash).
+    if (parsed.invalid.length) {
+      return { warning: tr('acesso remoto desligado: HABBLAUD_REMOTE_USERS com entrada inválida ({0}); formato usuario:hash,usuario:hash', [parsed.invalid.join(', ')]) };
+    }
+    for (const [name, u] of parsed.users) if (!users.has(name)) users.set(name, u);
+  }
+  const first = users.entries().next().value;
+  if (!first) return { warning: tr('acesso remoto desligado: nenhum usuário válido; rode npm run remote:setup') };
   const dir = defaultTlsDir(env, inDocker);
   const tls: RemoteTls = { dir, keyFile: join(dir, 'server.key'), certFile: join(dir, 'server.crt'), caFile: join(dir, 'ca.crt') };
   const hasTls = exists(tls.keyFile) && exists(tls.certFile);
@@ -100,9 +148,10 @@ export function parseRemoteConfig(
     config: {
       port,
       host,
-      user,
-      passwordHash,
-      passwordHashText: hashText,
+      user: first[0],
+      passwordHash: first[1].passwordHash,
+      passwordHashText: first[1].passwordHashText,
+      users,
       allow: parseAllow(env.HABBLAUD_REMOTE_ALLOW),
       trustProxy: trust.ips,
       trustProxyInvalid: trust.invalid,
@@ -145,7 +194,9 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 export class RemoteSessions {
-  private readonly key: Buffer;
+  /** usuário -> chave HMAC (muda quando o hash da senha dele muda: as sessões dele caem, as dos outros não). */
+  private readonly keys = new Map<string, Buffer>();
+  private readonly defaultUser: string;
   /** Assinatura -> validade dos tokens encerrados por "Sair" antes de vencer (o cookie apagado não basta: uma cópia valeria até expirar). */
   private readonly revoked = new Map<string, number>();
   /** Tokens emitidos antes disto não valem (a lista de encerrados estava ilegível ao subir). */
@@ -153,28 +204,44 @@ export class RemoteSessions {
 
   constructor(
     secret: Buffer,
-    cfg: Pick<RemoteConfig, 'user' | 'passwordHashText'>,
+    cfg: Pick<RemoteConfig, 'user' | 'passwordHashText'> & { users?: ReadonlyMap<string, { passwordHashText: string }> },
     private readonly now: () => number = Date.now,
     /** Onde a lista de tokens encerrados sobrevive a reinícios (ausente = só em memória). */
     private readonly revokedFile?: string,
   ) {
-    this.key = createHmac('sha256', secret).update(`${cfg.user}\0${cfg.passwordHashText}`, 'utf8').digest();
+    const users: Array<[string, string]> = cfg.users
+      ? [...cfg.users].map(([name, u]) => [name, u.passwordHashText])
+      : [[cfg.user, cfg.passwordHashText]];
+    for (const [name, hashText] of users) {
+      this.keys.set(name, createHmac('sha256', secret).update(`${name}\0${hashText}`, 'utf8').digest());
+    }
+    this.defaultUser = cfg.user;
     this.loadRevoked();
   }
 
-  private sign(payload: string): string {
-    return createHmac('sha256', this.key).update(payload, 'utf8').digest('base64url');
+  private sign(user: string, payload: string): string | undefined {
+    const key = this.keys.get(user);
+    if (!key) return undefined;
+    return createHmac('sha256', key).update(payload, 'utf8').digest('base64url');
   }
 
-  issue(): { token: string; maxAgeS: number } {
+  issue(user: string = this.defaultUser): { token: string; maxAgeS: number } {
     const exp = this.now() + SESSION_MS;
-    const payload = `v1.${exp}`;
-    return { token: `${payload}.${this.sign(payload)}`, maxAgeS: Math.floor(SESSION_MS / 1000) };
+    const payload = `v2.${user}.${exp}`;
+    const sig = this.sign(user, payload);
+    if (!sig) throw new Error(tr('usuário desconhecido: {0}', [user]));
+    return { token: `${payload}.${sig}`, maxAgeS: Math.floor(SESSION_MS / 1000) };
+  }
+
+  /** De quem é este token (undefined = inválido, vencido ou encerrado). */
+  user(token: string | undefined): string | undefined {
+    const parsed = this.parse(token);
+    if (!parsed || parsed.exp - SESSION_MS < this.notBefore || this.revoked.has(parsed.sig)) return undefined;
+    return parsed.user;
   }
 
   verify(token: string | undefined): boolean {
-    const parsed = this.parse(token);
-    return !!parsed && parsed.exp - SESSION_MS >= this.notBefore && !this.revoked.has(parsed.sig);
+    return this.user(token) !== undefined;
   }
 
   /** Encerra este token (botão "Sair"); token inválido ou vencido não muda nada. */
@@ -187,15 +254,17 @@ export class RemoteSessions {
     this.saveRevoked();
   }
 
-  private parse(token: string | undefined): { exp: number; sig: string } | undefined {
+  private parse(token: string | undefined): { user: string; exp: number; sig: string } | undefined {
     if (!token) return undefined;
-    const m = /^v1\.(\d{10,16})\.([A-Za-z0-9_-]{43})$/.exec(token);
+    const m = /^v2\.([A-Za-z0-9_.-]{1,32})\.(\d{10,16})\.([A-Za-z0-9_-]{43})$/.exec(token);
     if (!m) return undefined;
-    const exp = Number(m[1]);
+    const exp = Number(m[2]);
     if (exp <= this.now()) return undefined;
-    const expected = Buffer.from(this.sign(`v1.${m[1]}`));
-    const got = Buffer.from(m[2]);
-    return expected.length === got.length && timingSafeEqual(expected, got) ? { exp, sig: m[2] } : undefined;
+    const sig = this.sign(m[1], `v2.${m[1]}.${m[2]}`);
+    if (!sig) return undefined;
+    const expected = Buffer.from(sig);
+    const got = Buffer.from(m[3]);
+    return expected.length === got.length && timingSafeEqual(expected, got) ? { user: m[1], exp, sig: m[3] } : undefined;
   }
 
   private loadRevoked(): void {
@@ -560,7 +629,7 @@ function cookieHeader(value: string, maxAgeS: number, secure: boolean): string {
 }
 
 export interface RemoteGateDeps {
-  config: Pick<RemoteConfig, 'user' | 'passwordHash'>;
+  config: Pick<RemoteConfig, 'user' | 'passwordHash'> & { users?: ReadonlyMap<string, { passwordHash: PasswordHash }> };
   sessions: RemoteSessions;
   /** Cookie sempre com Secure (a porta fala HTTPS). Atrás de proxy confiável com X-Forwarded-Proto: https também vale. */
   secure: boolean;
@@ -584,6 +653,12 @@ export function createRemoteGate(deps: RemoteGateDeps): (req: IncomingMessage, r
   const verify = deps.verify ?? verifyPassword;
   const trusted = deps.trustProxy ?? new Set<string>();
   const caAvailable = () => !!deps.caFile && existsSync(deps.caFile);
+  const users: ReadonlyMap<string, { passwordHash: PasswordHash }> =
+    deps.config.users ?? new Map([[deps.config.user, { passwordHash: deps.config.passwordHash }]]);
+  // Hash de mentira para usuário desconhecido: o scrypt roda do mesmo jeito e com o mesmo custo do primeiro usuário
+  // (sem atalho nem diferença de tempo que denuncie se o nome existe).
+  const costOf = users.values().next().value?.passwordHash ?? deps.config.passwordHash;
+  const DUMMY_HASH: PasswordHash = { logN: costOf.logN, r: costOf.r, p: costOf.p, salt: Buffer.alloc(16, 1), hash: Buffer.alloc(32, 2) };
   return (req, res, url) => {
     const path = url.pathname;
     const method = req.method ?? 'GET';
@@ -670,11 +745,12 @@ export function createRemoteGate(deps: RemoteGateDeps): (req: IncomingMessage, r
           const user = typeof body.user === 'string' ? body.user : '';
           const password = typeof body.password === 'string' ? body.password : '';
           // O scrypt roda sempre (sem atalho que denuncie se foi o usuário ou a senha que errou).
-          const okPassword = await verify(password, deps.config.passwordHash);
-          const okUser = safeEqual(user.trim(), deps.config.user);
-          if (!(okUser && okPassword)) return sendJson(res, 401, { error: tr('Usuário ou senha incorretos.') });
+          const name = user.trim();
+          const entry = users.get(name);
+          const okPassword = await verify(password, entry?.passwordHash ?? DUMMY_HASH);
+          if (!entry || !okPassword) return sendJson(res, 401, { error: tr('Usuário ou senha incorretos.') });
           ok = true;
-          const { token, maxAgeS } = deps.sessions.issue();
+          const { token, maxAgeS } = deps.sessions.issue(name);
           sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookieHeader(token, maxAgeS, secure) });
         })
         .catch(() => {
