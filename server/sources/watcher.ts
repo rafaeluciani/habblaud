@@ -66,6 +66,11 @@ export interface WatcherOptions {
   watch?: boolean;
   /** Janela de contexto de cada sessão (tap de statusline); sem isto, o contexto vai sem porcentagem. */
   contextWindows?: ContextWindowLookup;
+  /**
+   * Pastas espelho de outras máquinas (server/mirror/store.ts): `is` diz se o config dir é uma delas (o PID do registro
+   * é de outro computador: não se checa), `online` se o Mensageiro dela deu sinal nos últimos minutos.
+   */
+  mirror?: { is(dir: string): boolean; online(dir: string): boolean };
 }
 
 /**
@@ -288,13 +293,18 @@ export class ClaudeWatcher implements AgentSource {
     this.lastPollAt = this.now();
     const seen = new Set<string>();
     for (const acc of this.opts.accounts.entries()) {
+      const mirrored = !!this.opts.mirror?.is(acc.dir);
       let reader = this.readers.get(acc.dir);
       if (!reader) {
-        reader = new RegistryReader(acc.dir, { checkPid: !this.opts.inDocker, isAlive: this.opts.isAlive, isWindowsAlive: this.opts.isWindowsAlive, platform: this.opts.platform });
+        reader = new RegistryReader(acc.dir, { checkPid: !this.opts.inDocker && !mirrored, isAlive: this.opts.isAlive, isWindowsAlive: this.opts.isWindowsAlive, platform: this.opts.platform });
         this.readers.set(acc.dir, reader);
         this.watchDir(join(acc.dir, 'sessions'));
       }
       const res = reader.poll();
+      if (mirrored && !this.opts.mirror!.online(acc.dir)) {
+        res.entries = [];
+        res.error = tr('máquina sem contato há mais de 10 min');
+      }
       const info: SourceInfo = { label: acc.id, path: acc.detected.configDir, sessions: res.entries.length, ok: res.ok };
       if (res.error) info.error = res.error;
       this.sourceInfo.set(acc.dir, info);
