@@ -18,6 +18,21 @@ export function isMirrorPath(path: string): boolean {
   return MIRROR_PATHS.has(path);
 }
 
+/**
+ * Rotas que uma máquina autenticada (Bearer nome:segredo) pode usar pela porta remota: o espelho e as rotas que os
+ * hooks/plugins do Claude Code chamam em http://127.0.0.1:4747 (o Mensageiro as repassa de cada Mac, Fase 2).
+ */
+export function isMachinePath(path: string): boolean {
+  return (
+    isMirrorPath(path) ||
+    path === '/api/permissions' ||
+    /^\/api\/permissions\/[^/]+\/wait$/.test(path) ||
+    path === '/api/mod/inbox' ||
+    path === '/api/mod/inbox/ack' ||
+    path === '/api/mod/summary'
+  );
+}
+
 export type MirrorRoutes = (req: IncomingMessage, res: ServerResponse, path: string, machine: string) => void;
 
 function rec(v: unknown): Record<string, unknown> {

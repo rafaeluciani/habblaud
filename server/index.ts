@@ -25,7 +25,7 @@ import { NameStore } from './model/names';
 import { Office } from './model/office';
 import { RoomAliases } from './model/room-aliases';
 import { projectRoomName } from './model/project-map';
-import { createMirrorRoutes, isMirrorPath } from './mirror/http';
+import { createMirrorRoutes, isMachinePath } from './mirror/http';
 import { MirrorStore } from './mirror/store';
 import { MachineAuth } from './mirror/tokens';
 import { createPtyRoutes } from './http/pty';
@@ -608,7 +608,7 @@ if (config.remote) {
     machines: machineAuth
       ? {
           identify: (h) => machineAuth.identify(h),
-          allows: isMirrorPath,
+          allows: isMachinePath,
           handle: (req, res, url) => {
             if (!api(req, res, url) && !brand(req, res, url.pathname)) fallback(req, res, url);
           },
