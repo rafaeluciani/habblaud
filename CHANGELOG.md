@@ -49,6 +49,13 @@ do meio (0.**3**.0).
   logado no painel aprova permissões e manda recados para qualquer máquina do time (só texto: anexos não chegam a
   máquinas remotas).
 
+### Corrigido
+
+- **Selo do subagente inteiro em cartão estreito**: o selo com o papel do subagente (ex.: "reviewer") não vira mais
+  "re…"; quando falta espaço, o selo de status desce para a linha de baixo.
+- **Topo com 4 ou mais contas no celular**: as caixas de uso ficam mais compactas (some a barrinha, o percentual fica)
+  e 4 contas cabem numa linha; com 5 ou mais a fila rola para o lado e a borda direita esmaece para mostrar que tem mais.
+
 ## [1.0.11] - 2026-12-16
 
 ### Adicionado

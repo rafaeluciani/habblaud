@@ -12354,3 +12354,47 @@ html.is-replay #world {
     height: 34px;
   }
 }
+
+/* Cartão estreito: o selo do subagente desce para a linha de baixo em vez de virar "ex…". */
+.ui-agent__top:has(> .ui-role:not([hidden])) {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
+.ui-agent__top:has(> .ui-role:not([hidden])) > .ui-role {
+  flex: none;
+  max-width: 100%;
+}
+
+/* Celular com 4 ou mais contas: sem a barrinha (o percentual fica), os cartões estreitam e 4 cabem na linha; com 5 ou
+   mais a fila rola e a borda direita esmaece, para mostrar que tem mais conta ali. */
+@media (max-width: 600px) {
+  .ui-topbar:has(.ui-usage-card:nth-child(4)) .ui-usage {
+    gap: 4px;
+  }
+
+  .ui-topbar:has(.ui-usage-card:nth-child(4)) .ui-usage-card {
+    min-width: 80px;
+    gap: 4px;
+    padding: 4px 4px 4px 3px;
+  }
+
+  .ui-topbar:has(.ui-usage-card:nth-child(4)) .ui-usage-card > .ui-acc-chip {
+    width: 19px;
+    font-size: 13px;
+  }
+
+  .ui-topbar:has(.ui-usage-card:nth-child(4)) .ui-usage-card__meters {
+    grid-template-columns: auto auto;
+    column-gap: 3px;
+  }
+
+  .ui-topbar:has(.ui-usage-card:nth-child(4)) .ui-meter__bar {
+    display: none;
+  }
+
+  .ui-topbar:has(.ui-usage-card:nth-child(5)) .ui-usage {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+}
