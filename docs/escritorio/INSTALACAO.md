@@ -9,11 +9,12 @@ manda para o servidor os arquivos que o Habblaud lê.
 1. Contrate o Hostinger KVM 2 com Ubuntu 24.04 (região São Paulo) e cole sua chave SSH pública.
 2. (Opcional) Crie um registro A `escritorio.SEUDOMINIO` apontando para o IP do servidor. Sem domínio, o instalador
    usa `<ip-com-hifens>.sslip.io`, que já funciona com HTTPS.
-3. Entre no servidor e rode:
+3. Entre no servidor e rode (o fork `rafaeluciani/habblaud` precisa estar público no GitHub, ou troque o endereço
+   abaixo pelo certo, senão o download falha):
 
     ```bash
     ssh root@IP_DO_SERVIDOR
-    curl -fsSL https://raw.githubusercontent.com/rafagaecommerce/habblaud/escritorio/deploy/escritorio/instalar.sh -o instalar.sh
+    curl -fsSL https://raw.githubusercontent.com/rafaeluciani/habblaud/escritorio/deploy/escritorio/instalar.sh -o instalar.sh
     DOMINIO=escritorio.SEUDOMINIO bash instalar.sh
     ```
 
@@ -38,7 +39,7 @@ manda para o servidor os arquivos que o Habblaud lê.
 ## 2. Cada Mac (Rafael e Gabriel)
 
 ```bash
-git clone -b escritorio https://github.com/rafagaecommerce/habblaud.git ~/agencia-escritorio/habblaud
+git clone -b escritorio https://github.com/rafaeluciani/habblaud.git ~/agencia-escritorio/habblaud
 cd ~/agencia-escritorio/habblaud
 npm ci
 mkdir -p ~/.habblaud
@@ -69,7 +70,7 @@ Servidor: `DOMINIO=... bash /opt/habblaud/deploy/escritorio/instalar.sh` de novo
 ## 4. Se algo der errado
 
 - Painel não abre: `journalctl -u habblaud -n 50` e `journalctl -u caddy -n 50` no servidor.
-- Máquina aparece "sem contato há mais de 10 min": o Mensageiro parou. No Mac: `npm run mensageiro:status` e
+- Máquina aparece "máquina sem contato há mais de 10 min": o Mensageiro parou. No Mac: `npm run mensageiro:status` e
   `tail -50 ~/.habblaud/mensageiro.log`.
 - Token recusado (401 no log do Mensageiro): o segredo em `mensageiro.json` não bate com o hash em
   `HABBLAUD_MIRROR_TOKENS`.

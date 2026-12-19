@@ -7,7 +7,7 @@ Cole isto no Claude Code (na pasta inicial, `cd ~`), trocando SEU-DOMINIO e SEGR
 Preciso ligar meu Mac ao painel do escritório da agência (um Habblaud na nuvem). Faça, nesta ordem, e me explique
 cada passo em português simples:
 
-1. `git clone -b escritorio https://github.com/rafagaecommerce/habblaud.git ~/agencia-escritorio/habblaud` e
+1. `git clone -b escritorio https://github.com/rafaeluciani/habblaud.git ~/agencia-escritorio/habblaud` e
    `cd ~/agencia-escritorio/habblaud && npm ci`.
 2. Crie `~/.habblaud/mensageiro.json` com `{ "servidor": "https://SEU-DOMINIO", "maquina": "gabriel", "token": "SEGREDO" }`
    e `chmod 600` nele.

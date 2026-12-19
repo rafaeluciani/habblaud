@@ -5,7 +5,7 @@
 set -euo pipefail
 
 DOMINIO="${DOMINIO:-}"
-REPO="${REPO:-https://github.com/rafagaecommerce/habblaud.git}"
+REPO="${REPO:-https://github.com/rafaeluciani/habblaud.git}"
 RAMO="${RAMO:-escritorio}"
 APP=/opt/habblaud
 ENV_FILE=/etc/habblaud/escritorio.env
@@ -22,7 +22,14 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y curl git ufw fail2ban debian-keyring debian-archive-keyring apt-transport-https ca-certificates gnupg
 
-if ! command -v node >/dev/null || [[ "$(node -v | cut -c2-3)" -lt 22 ]]; then
+node_velho() {
+  local v maior menor
+  v=$(node -v | tr -d v | cut -d. -f1,2)
+  maior=${v%%.*}
+  menor=${v#*.}
+  (( maior < 22 || (maior == 22 && menor < 12) ))
+}
+if ! command -v node >/dev/null || node_velho; then
   echo "== Node 22"
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
   apt-get install -y nodejs
@@ -52,7 +59,8 @@ else
   git clone --depth 1 --branch "$RAMO" "$REPO" "$APP"
 fi
 cd "$APP"
-npm ci --no-audit --no-fund
+# --include=dev: o build e o escritorio:hash (tsx) precisam delas mesmo com NODE_ENV=production no shell
+npm ci --include=dev --no-audit --no-fund
 npm run build
 chown -R escritorio:escritorio "$APP"
 
