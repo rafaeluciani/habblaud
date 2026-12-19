@@ -2,6 +2,8 @@
 # Troque DOMINIO_AQUI pelo domínio (ex.: escritorio.exemplo.com ou 187-1-2-3.sslip.io). O instalar.sh faz isso.
 DOMINIO_AQUI {
 	encode zstd gzip
+	# HSTS: depois da 1ª visita, o navegador só abre este domínio por HTTPS (o login nunca passa em texto aberto).
+	header Strict-Transport-Security "max-age=31536000"
 	request_body {
 		max_size 8MB
 	}
