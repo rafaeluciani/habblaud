@@ -1,5 +1,6 @@
 // Transmissão em tempo real (Server-Sent Events) em GET /api/stream.
-// Eventos nomeados: snapshot | feed | notice (o `data` é o JSON do protocolo em shared/types.ts).
+// Eventos nomeados: snapshot | feed | notice (o `data` é o JSON do protocolo em shared/types.ts), mais os que outros
+// serviços publicam por `publish` (ex.: `notes`, o quadro de recados; ver `addGreeting`).
 // Snapshots saem com throttle (~200 ms); feed e avisos vão em lote logo depois do snapshot.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Notice, OfficeSnapshot } from '../../shared/types';
@@ -19,6 +20,8 @@ export class Hub {
   private unsubscribe: (() => void) | null = null;
   private snapshotCbs = new Set<(snap: OfficeSnapshot) => void>();
   private noticeCbs = new Set<(notice: Notice) => void>();
+  /** Eventos extras mandados a cada cliente que conecta, logo depois do snapshot e do feed (ex.: o quadro de recados). */
+  private greetings = new Set<() => { event: string; data: unknown } | undefined>();
   private readonly throttleMs: number;
   private readonly pingMs: number;
   /** Quem pode responder pelo escritório; padrão: Host local. A porta remota (http/remote.ts) troca a regra. */
@@ -70,6 +73,20 @@ export class Hub {
     return () => void this.noticeCbs.delete(cb);
   }
 
+  /**
+   * Quem conecta recebe também `event` com o estado atual (ex.: `notes`). Devolve a função que cancela. Uma exceção ou
+   * `undefined` aqui só pula o evento.
+   */
+  addGreeting(fn: () => { event: string; data: unknown } | undefined): () => void {
+    this.greetings.add(fn);
+    return () => void this.greetings.delete(fn);
+  }
+
+  /** Transmite um evento nomeado a todos os clientes agora (fora do ritmo dos snapshots). */
+  publish(event: string, data: unknown): void {
+    this.writeAll(frame(event, data));
+  }
+
   /** Páginas conectadas por um Host local (localhost/127.x): quem pode responder pelo escritório. */
   get localSize(): number {
     let n = 0;
@@ -91,6 +108,14 @@ export class Hub {
     res.write('retry: 2000\n\n');
     res.write(frame('snapshot', snapshot));
     res.write(frame('feed', this.office.recentFeed(50)));
+    for (const greet of this.greetings) {
+      try {
+        const g = greet();
+        if (g) res.write(frame(g.event, g.data));
+      } catch {
+        // um serviço com problema não impede a conexão
+      }
+    }
     this.clients.add(res);
     if (this.canAnswer(req)) this.local.add(res);
     const drop = () => this.clients.delete(res);

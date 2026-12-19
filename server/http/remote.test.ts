@@ -23,12 +23,14 @@ import {
   parseTrustProxy,
   readCookie,
   RemoteSessions,
+  remoteUserOf,
   SESSION_MS,
   type RemoteFeature,
 } from './remote';
 import { Hub } from './sse';
 import { hashPassword, parsePasswordHash } from '../remote/password';
 import { SpawnService } from '../spawn/spawn';
+import { NotesStore } from '../notes/store';
 
 setQuiet(true);
 
@@ -302,6 +304,7 @@ interface Harness {
   worldCalls: string[];
   pushCalls: string[];
   spawn: SpawnService;
+  notes: NotesStore;
   close: () => Promise<void>;
 }
 
@@ -336,6 +339,7 @@ async function start(allow: RemoteFeature[] = ['permissions'], opts: { trustProx
   const worldCalls: string[] = [];
   const pushCalls: string[] = [];
   const spawn = new SpawnService();
+  const notes = new NotesStore(null, () => 1_000, () => `n${notes.all().sala?.length ?? 0}`);
   const api = createApiHandler({
     office,
     hub,
@@ -360,7 +364,8 @@ async function start(allow: RemoteFeature[] = ['permissions'], opts: { trustProx
       sendJson(res, 200, { ok: true });
     },
     renameRoom: () => 'sala',
-    remote: { is: isRemoteRequest, allows: (f) => allowSet.has(f) },
+    remote: { is: isRemoteRequest, allows: (f) => allowSet.has(f), user: remoteUserOf },
+    notes: { store: notes, roomExists: (id) => id === 'sala' },
     world: (req, res, url) => {
       req.resume();
       worldCalls.push(`${req.method} ${url.pathname}`);
@@ -414,6 +419,7 @@ async function start(allow: RemoteFeature[] = ['permissions'], opts: { trustProx
     worldCalls,
     pushCalls,
     spawn,
+    notes,
     close,
   };
 }
@@ -677,6 +683,51 @@ describe('porta remota', () => {
     expect((await request(viewOnly.remoteBase, '/api/snapshot', { headers: { Cookie: c2 } })).status).toBe(200);
   });
 
+  it('recados: ler vale para todo login; escrever só com notes liberado, e o autor é o usuário do login', async () => {
+    const viewOnly = await start(['permissions', 'messages']);
+    expect((await request(viewOnly.remoteBase, '/api/notes')).status).toBe(401);
+    const c1 = await login(viewOnly.remoteBase);
+    const read = await request(viewOnly.remoteBase, '/api/notes', { headers: { Cookie: c1 } });
+    expect(read.status).toBe(200);
+    expect(JSON.parse(read.body)).toEqual({ notes: {} });
+    const denied = await request(viewOnly.remoteBase, '/api/notes', { method: 'POST', headers: { Cookie: c1 }, body: { room: 'sala', text: 'oi' } });
+    expect(denied.status).toBe(403);
+    expect(JSON.parse(denied.body).error).toMatch(/HABBLAUD_REMOTE_ALLOW/);
+    const access = JSON.parse((await request(viewOnly.remoteBase, '/api/access', { headers: { Cookie: c1 } })).body);
+    expect(access.notes).toBe(false);
+
+    const h = await start(['notes']);
+    const cookie = await login(h.remoteBase);
+    expect(JSON.parse((await request(h.remoteBase, '/api/access', { headers: { Cookie: cookie } })).body).notes).toBe(true);
+    // Mesmo logado, um Host imitando localhost não troca o autor nem a trava.
+    const add = await request(h.remoteBase, '/api/notes', { method: 'POST', headers: { Cookie: cookie, Host: 'localhost' }, body: { room: 'sala', text: '  <b>Subir</b>\n o pixel  ' } });
+    expect(add.status).toBe(201);
+    expect(JSON.parse(add.body).note).toEqual({ id: 'n0', text: '<b>Subir</b> o pixel', by: 'ana', at: 1_000 });
+    const done = await request(h.remoteBase, '/api/notes/done', { method: 'POST', headers: { Cookie: cookie }, body: { room: 'sala', id: 'n0', done: true } });
+    expect(JSON.parse(done.body).note.done).toEqual({ by: 'ana', at: 1_000 });
+    expect((await request(h.remoteBase, '/api/notes', { method: 'POST', headers: { Cookie: cookie }, body: { room: 'outra', text: 'x' } })).status).toBe(404);
+    expect((await request(h.remoteBase, '/api/notes', { method: 'POST', headers: { Cookie: cookie }, body: { room: 'sala', text: 'x'.repeat(201) } })).status).toBe(400);
+    expect((await request(h.remoteBase, '/api/notes/delete', { method: 'POST', headers: { Cookie: cookie }, body: { room: 'sala', id: 'n0' } })).status).toBe(200);
+    expect(h.notes.all()).toEqual({});
+    // Outra origem (CSRF) e corpo que não é JSON: barrados antes da rota.
+    const evil = await request(h.remoteBase, '/api/notes', { method: 'POST', headers: { Cookie: cookie, Origin: 'http://evil.example' }, body: { room: 'sala', text: 'x' } });
+    expect(evil.status).toBe(403);
+    const form = await request(h.remoteBase, '/api/notes', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'text/plain' }, body: { room: 'sala', text: 'x' } });
+    expect(form.status).toBe(415);
+    expect(h.notes.all()).toEqual({});
+  });
+
+  it('recados pela porta local: Host local escreve (sem autor); Host da rede só lê', async () => {
+    const h = await start([]);
+    const add = await request(h.localBase, '/api/notes', { method: 'POST', headers: { Host: 'localhost' }, body: { room: 'sala', text: 'local' } });
+    expect(add.status).toBe(201);
+    expect(JSON.parse(add.body).note.by).toBeUndefined();
+    const lan = await request(h.localBase, '/api/notes', { method: 'POST', headers: { Host: '192.168.0.10' }, body: { room: 'sala', text: 'rede' } });
+    expect(lan.status).toBe(403);
+    expect((await request(h.localBase, '/api/notes', { headers: { Host: '192.168.0.10' } })).status).toBe(200);
+    expect(h.notes.all().sala).toHaveLength(1);
+  });
+
   it('login de outra origem é barrado pelo guard (CSRF)', async () => {
     const h = await start();
     const r = await request(h.remoteBase, '/api/remote/login', { method: 'POST', headers: { Origin: 'http://evil.example' }, body: CREDS });
@@ -747,8 +798,9 @@ describe('GET /api/access (o que a página pode fazer)', () => {
       terminal: false,
       spawn: false,
       world: false,
+      notes: false,
     });
-    expect(JSON.parse((await request(h.localBase, '/api/access')).body)).toEqual({ remote: false, local: true, permissions: true, messages: true, terminal: false, spawn: true, world: true });
+    expect(JSON.parse((await request(h.localBase, '/api/access')).body)).toEqual({ remote: false, local: true, permissions: true, messages: true, terminal: false, spawn: true, world: true, notes: true });
     expect(JSON.parse((await request(h.localBase, '/api/access', { headers: { Host: '192.168.1.5:4747' } })).body)).toMatchObject({
       local: false,
       permissions: false,

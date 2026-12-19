@@ -11,7 +11,7 @@ import { AccountsService } from './accounts/service';
 import { codexAppServerOffReason, isTruthy, loadConfig, messagesOffReason, terminalOffReason, worldSocketUrl } from './config';
 import { createApiHandler, sendJson } from './http/app';
 import { createRequestGuard, isLoopbackHost } from './http/guard';
-import { createRemoteGate, isRemoteRequest, loadSecret, machineOf, RemoteSessions, startRemoteListener, type RemoteListener } from './http/remote';
+import { createRemoteGate, isRemoteRequest, loadSecret, machineOf, remoteUserOf, RemoteSessions, startRemoteListener, type RemoteListener } from './http/remote';
 import { Hub } from './http/sse';
 import { createBrandHandler } from './http/brand';
 import { createStaticHandler } from './http/static';
@@ -25,6 +25,7 @@ import { NameStore } from './model/names';
 import { OFFICE_POOL } from '../shared/names';
 import { Office } from './model/office';
 import { RoomAliases } from './model/room-aliases';
+import { NOTES_FILE, NotesStore } from './notes/store';
 import { PROJECT_ROOM_PREFIX, projectRoomName, titleRoom } from './model/project-map';
 import { createMirrorRoutes, isMachinePath } from './mirror/http';
 import { MirrorStore } from './mirror/store';
@@ -229,6 +230,11 @@ late.agents = agents;
 const hub = new Hub(office, {
   canAnswer: (req) => (isRemoteRequest(req) ? !!config.remote?.allow.has('permissions') : isLoopbackHost(req.headers.host)),
 });
+// Quadro de recados por sala (<dataDir>/notes.json): quem conecta recebe o quadro; cada mudança vai a todos na hora.
+const notes = new NotesStore(join(config.dataDir, NOTES_FILE));
+notes.load();
+hub.addGreeting(() => ({ event: 'notes', data: notes.all() }));
+notes.onChange((board) => hub.publish('notes', board));
 // "Meu dia": amostra o escritório a cada segundo e persiste em <dataDir>/stats/ (ver history/daystats.ts).
 const stats = new DayStatsService({ dir: join(config.dataDir, 'stats'), snapshot: () => hub.current() });
 stats.load();
@@ -547,7 +553,8 @@ const api = createApiHandler({
   codexHookKey,
   stats,
   updates,
-  remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f), machine: machineOf } : undefined,
+  remote: config.remote ? { is: isRemoteRequest, allows: (f) => config.remote!.allow.has(f), machine: machineOf, user: remoteUserOf } : undefined,
+  notes: { store: notes, roomExists: (id) => !isDemoId(id) && !!office.roomPath(id) },
   mirror: mirrorStore ? createMirrorRoutes(mirrorStore) : undefined,
   mirrorDir: mirrorStore ? (machine) => mirrorStore.claudeDir(machine) : undefined,
   push: push ? createPushRoutes(push) : undefined,

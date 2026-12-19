@@ -32,9 +32,10 @@ import { hostAllowed } from './guard';
 import { log } from '../log';
 import { getLocale, tr } from '../../shared/i18n';
 
-export type RemoteFeature = 'permissions' | 'messages' | 'terminal' | 'spawn';
+/** `notes` = escrever no quadro de recados das salas (server/notes/); ler vale para todo login. */
+export type RemoteFeature = 'permissions' | 'messages' | 'terminal' | 'spawn' | 'notes';
 
-const FEATURES: readonly RemoteFeature[] = ['permissions', 'messages', 'terminal', 'spawn'];
+const FEATURES: readonly RemoteFeature[] = ['permissions', 'messages', 'terminal', 'spawn', 'notes'];
 
 export interface RemoteTls {
   dir: string;
@@ -508,6 +509,14 @@ export function isRemoteRequest(req: IncomingMessage): boolean {
   return remoteRequests.has(req);
 }
 
+/** Requisições autenticadas pelo login do painel → usuário (ex.: "rafael"). */
+const remoteUsers = new WeakMap<IncomingMessage, string>();
+
+/** Usuário do painel que fez a requisição (só para as que entraram pelo login; máquinas e porta local: undefined). */
+export function remoteUserOf(req: IncomingMessage): string | undefined {
+  return remoteUsers.get(req);
+}
+
 /** Requisições autenticadas por token de máquina (Mensageiro de um Mac) → nome da máquina. */
 const machineRequests = new WeakMap<IncomingMessage, string>();
 
@@ -682,7 +691,8 @@ export function createRemoteGate(deps: RemoteGateDeps): (req: IncomingMessage, r
   return (req, res, url) => {
     const path = url.pathname;
     const method = req.method ?? 'GET';
-    const authed = deps.sessions.verify(readCookie(req.headers.cookie, COOKIE));
+    const sessionUser = deps.sessions.user(readCookie(req.headers.cookie, COOKIE));
+    const authed = sessionUser !== undefined;
 
     // Máquinas (Mensageiro de cada Mac): token no Authorization, só nas rotas que `allows` liberar. Passa pelo mesmo
     // freio do login para que um token chutado não possa ser testado à vontade, mas com chave própria ("m:"): um
@@ -821,6 +831,7 @@ export function createRemoteGate(deps: RemoteGateDeps): (req: IncomingMessage, r
 
     if (authed) {
       remoteRequests.add(req);
+      remoteUsers.set(req, sessionUser);
       return false;
     }
     // Ícone e manifesto do app (Tela de Início): públicos, o celular os busca antes do login (e sem o cookie).

@@ -1,5 +1,7 @@
 // `Hub.onNotice`: quem escuta os avisos transmitidos (hoje, as notificações push). Os avisos só saem do escritório
 // pelo `commit()` que o Hub drena, então é aqui que se escuta — e sem mexer no que o SSE já manda.
+import { EventEmitter } from 'node:events';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { AccountsService } from '../accounts/service';
 import { NameStore } from '../model/names';
@@ -104,5 +106,45 @@ describe('Hub.onNotice sem ninguém ligado', () => {
     } finally {
       hub.stop();
     }
+  });
+});
+
+describe('Hub.addGreeting / Hub.publish (eventos de outros serviços, ex.: recados)', () => {
+  function fakeClient(): { req: IncomingMessage; res: ServerResponse; chunks: string[] } {
+    const chunks: string[] = [];
+    const req = Object.assign(new EventEmitter(), {
+      headers: { host: 'localhost' },
+      socket: { setTimeout: () => undefined, setNoDelay: () => undefined },
+    }) as unknown as IncomingMessage;
+    const res = Object.assign(new EventEmitter(), {
+      destroyed: false,
+      writableEnded: false,
+      writableLength: 0,
+      writeHead: () => undefined,
+      write: (c: string) => chunks.push(c),
+    }) as unknown as ServerResponse;
+    return { req, res, chunks };
+  }
+
+  it('quem conecta recebe a saudação logo depois do feed; publish chega a todos os conectados', () => {
+    const { hub } = build();
+    const off = hub.addGreeting(() => ({ event: 'notes', data: { sala: [] } }));
+    hub.addGreeting(() => {
+      throw new Error('quebrado');
+    });
+    hub.addGreeting(() => undefined);
+    const a = fakeClient();
+    hub.attach(a.req, a.res);
+    const events = a.chunks.map((c) => /^event: (\w+)/m.exec(c)?.[1]).filter(Boolean);
+    expect(events).toEqual(['snapshot', 'feed', 'notes']);
+    expect(a.chunks.at(-1)).toContain('{"sala":[]}');
+
+    hub.publish('notes', { sala: [{ id: 'n1' }] });
+    expect(a.chunks.at(-1)).toMatch(/^event: notes\ndata: \{"sala":\[\{"id":"n1"\}\]\}\n\n$/);
+
+    off();
+    const b = fakeClient();
+    hub.attach(b.req, b.res);
+    expect(b.chunks.some((c) => c.startsWith('event: notes'))).toBe(false);
   });
 });

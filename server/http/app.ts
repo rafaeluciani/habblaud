@@ -17,6 +17,8 @@ import type { RemoteFeature } from './remote';
 import { handleSessionsRoute } from './sessions';
 import type { Hub } from './sse';
 import { handleStatsRoute } from './stats';
+import { handleNotesRoute, isNotesPath } from '../notes/http';
+import type { NotesStore } from '../notes/store';
 import type { TerminalStreams } from './terminal';
 import { tr } from '../../shared/i18n';
 import type { SpawnService } from '../spawn/spawn';
@@ -112,7 +114,14 @@ export interface ApiDeps {
     allows(feature: RemoteFeature): boolean;
     /** Nome da máquina quando a requisição entrou por token de máquina (Mensageiro); ausente nas demais. */
     machine?(req: IncomingMessage): string | undefined;
+    /** Usuário do painel (login da porta remota) que fez a requisição; ausente nas demais. */
+    user?(req: IncomingMessage): string | undefined;
   };
+  /**
+   * Quadro de recados por sala (/api/notes*, server/notes/). Ler vale para quem chega à API; escrever, pelo próprio
+   * computador (Host local) ou pela porta remota com `notes` em HABBLAUD_REMOTE_ALLOW. Ausente = 404.
+   */
+  notes?: { store: NotesStore; roomExists: (id: string) => boolean };
   /**
    * Rotas do espelho de máquinas (/api/mirror/*, server/mirror/http.ts). Ausente = HABBLAUD_MIRROR_TOKENS vazio: 404.
    * Só requisições identificadas como máquina chegam nelas.
@@ -483,6 +492,7 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
           messages: !!deps.messages && trusted(req, 'messages'),
           terminal: !!terminals && trusted(req, 'terminal'),
           spawn: !!deps.spawn && trusted(req, 'spawn'),
+          notes: !!deps.notes && !machineName(req) && trusted(req, 'notes'),
           world: !!deps.world && !!deps.terminal && !remote && isLoopbackHost(req.headers.host),
         };
         sendJson(res, 200, access);
@@ -776,6 +786,27 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
             sendJson(res, 200, { name });
           })
           .catch((err) => fail(res, err));
+      return true;
+    }
+    if (isNotesPath(path)) {
+      if (!deps.notes) {
+        req.resume();
+        sendJson(res, 404, { error: tr('rota desconhecida') });
+        return true;
+      }
+      // Máquinas (Mensageiro) só repassam hooks: não escrevem recados.
+      const canWrite = !machineName(req) && trusted(req, 'notes');
+      handleNotesRoute(
+        req,
+        res,
+        path,
+        { ...deps.notes, readJson, sendJson },
+        {
+          canWrite,
+          deniedMessage: denied(req, tr('recados só são escritos pelo próprio computador (http://localhost) ou pelo painel com login')),
+          by: isRemote(req) ? deps.remote?.user?.(req) : undefined,
+        },
+      );
       return true;
     }
     if (path === '/api/projects') {
