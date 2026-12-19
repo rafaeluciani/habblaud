@@ -610,15 +610,15 @@ async function up(opts: Options, port: number): Promise<void> {
   say(tr('  Logs: npm run docker:logs · Parar: npm run docker:down'));
 }
 
-/**
- * Acesso remoto ligado no .env (npm run remote:setup): confere o certificado do servidor e o refaz quando o IP do Wi-Fi
- * mudou ou ele está perto de vencer (a CA continua a mesma, então o celular segue confiando). Devolve a pasta a montar.
- */
 /** Acesso pelo celular configurado no .env: o par legado (HABBLAUD_REMOTE_USER) ou a lista HABBLAUD_REMOTE_USERS. */
 export function remoteConfiguredIn(env: string): boolean {
   return !!readEnvValue(env, 'HABBLAUD_REMOTE_USER') || !!readEnvValue(env, 'HABBLAUD_REMOTE_USERS');
 }
 
+/**
+ * Acesso remoto ligado no .env (npm run remote:setup): confere o certificado do servidor e o refaz quando o IP do Wi-Fi
+ * mudou ou ele está perto de vencer (a CA continua a mesma, então o celular segue confiando). Devolve a pasta a montar.
+ */
 function prepareRemoteTls(): string | undefined {
   let env = '';
   try {
