@@ -590,21 +590,29 @@ export function createRemoteGate(deps: RemoteGateDeps): (req: IncomingMessage, r
     const authed = deps.sessions.verify(readCookie(req.headers.cookie, COOKIE));
 
     // Máquinas (Mensageiro de cada Mac): token no Authorization, só nas rotas que `allows` liberar. Passa pelo mesmo
-    // freio do login para que um token chutado não possa ser testado à vontade.
+    // freio do login para que um token chutado não possa ser testado à vontade, mas com chave própria ("m:"): um
+    // Mensageiro com token errado não bloqueia o login de quem está na mesma rede, e um acerto dele não zera o freio
+    // do login. O teto global e as vagas de conferência continuam compartilhados.
     const authorization = req.headers.authorization;
     if (deps.machines && authorization && deps.machines.allows(path)) {
       const machines = deps.machines;
-      const source = clientSource(req.socket.remoteAddress, req.headers['x-forwarded-for'], trusted);
+      const source = `m:${clientSource(req.socket.remoteAddress, req.headers['x-forwarded-for'], trusted)}`;
       if (throttle.retryAfter(source) > 0 || !throttle.begin(source)) {
         req.resume();
         const wait = Math.max(1, throttle.retryAfter(source));
         sendJson(res, 429, { error: tr('Muitas tentativas. Tente de novo em {0} s.', [wait]) }, { 'Retry-After': String(wait) });
         return true;
       }
+      let ended = false;
+      const finish = (ok: boolean) => {
+        if (ended) return;
+        ended = true;
+        throttle.end(source, ok);
+      };
       machines
         .identify(authorization)
         .then((name) => {
-          throttle.end(source, !!name);
+          finish(!!name);
           if (!name) {
             req.resume();
             sendJson(res, 401, { error: tr('token de máquina inválido') });
@@ -612,11 +620,18 @@ export function createRemoteGate(deps: RemoteGateDeps): (req: IncomingMessage, r
           }
           remoteRequests.add(req);
           machineRequests.set(req, name);
-          machines.handle(req, res, url);
+          try {
+            machines.handle(req, res, url);
+          } catch (err) {
+            log.warn(tr('Erro ao atender a máquina {0}: {1}', [name, String(err)]));
+            req.resume();
+            if (!res.headersSent) sendJson(res, 500, { error: tr('erro interno') });
+          }
         })
         .catch((err: unknown) => {
-          throttle.end(source, false);
+          finish(false);
           log.warn(tr('Erro ao identificar máquina: {0}', [String(err)]));
+          req.resume();
           if (!res.headersSent) sendJson(res, 500, { error: tr('erro interno') });
         });
       return true;

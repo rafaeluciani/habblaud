@@ -44,7 +44,9 @@ async function start() {
   cleanups.push(() => server.close());
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const get = (path: string, auth?: string) => fetch(base + path, { headers: auth ? { Authorization: auth } : {}, redirect: 'manual' });
-  return { get, seen };
+  const post = (path: string, body: unknown) =>
+    fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), redirect: 'manual' });
+  return { get, post, seen };
 }
 
 describe('portão de máquinas', () => {
@@ -74,5 +76,13 @@ describe('portão de máquinas', () => {
     let last = 0;
     for (let i = 0; i < 8; i++) last = (await get('/api/mirror/state', 'Bearer rafael:errado')).status;
     expect(last).toBe(429);
+  });
+
+  it('GAT-04 falhas de token de máquina não bloqueiam o login humano da mesma origem', async () => {
+    const { get, post } = await start();
+    for (let i = 0; i < 5; i++) expect((await get('/api/mirror/state', 'Bearer rafael:errado')).status).toBe(401);
+    const login = await post('/api/remote/login', { user: 'ana', password: 'errada' });
+    expect(login.status).not.toBe(429);
+    expect(login.status).toBe(401);
   });
 });
