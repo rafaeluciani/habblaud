@@ -59,10 +59,12 @@ export class SocialSection {
       h('div', { class: 'ui-social__wallet-body' }, h('div', { class: 'ui-social__wallet-line' }, this.coins, this.record), this.earned),
     );
     setTitle(wallet, tr('Moedinhas fictícias: entra no escritório com um saldo, ganha 🪙10 por tarefa concluída e 🪙5 por pedido atendido, e aposta com os colegas. Ficam salvas neste navegador.'));
+    // Fechada por padrão: um clique no título abre. O navegador lembra se ficou aberta (só nesta página).
+    const head = h('summary', { class: 'ui-sec__head ui-social__toggle' }, title, h('span', { class: 'ui-social__hint', text: tr('brincadeira') }), this.extra);
     this.el = h(
-      'section',
+      'details',
       { class: 'ui-sec ui-social' },
-      h('div', { class: 'ui-sec__head' }, title, this.extra),
+      head,
       this.doing,
       wallet,
       this.traits,

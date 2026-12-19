@@ -406,6 +406,7 @@ export const EN: Readonly<Record<string, string>> = {
   "Quando o agente termina o turno com um comando rodando em segundo plano (ou fica mais de 10 s parado num comando), ele não sai para passear: ": "When the agent ends its turn with a command running in the background (or sits on a command for more than 10 s), it doesn't wander off: ",
   "fica na mesa com a ampulheta virando, o monitor mostra o progresso e um balão diz qual shell ele espera e há quanto tempo. Quanto mais demora…": "it stays at its desk with the hourglass turning, the monitor shows the progress and a bubble says which shell it's waiting on and for how long. The longer it takes…",
   "Vida social": "Social life",
+  "brincadeira": "just for fun",
   "Quando dois ou mais agentes estão à toa (ociosos, ou esperando um shell há mais de 40 s), eles se juntam. Cada um tem 2 ou 3 traços de personalidade ": "When two or more agents have nothing to do (idle, or waiting on a shell for more than 40 s), they get together. Each one has 2 or 3 personality traits ",
   "(competição, fofoca, vaidade, sonecas…), amizades e rivalidades, e isso decide o que preferem fazer, com quem e o que falam. ": "(competition, gossip, vanity, naps…), friendships and rivalries, and that decides what they'd rather do, with whom and what they talk about. ",
   "Os detalhes do agente mostram a personalidade, a carteira e o extrato; as partidas e apostas aparecem no feed.": "The agent's details show its personality, wallet and statement; matches and bets show up in the feed.",

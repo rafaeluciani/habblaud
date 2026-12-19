@@ -406,6 +406,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Quando o agente termina o turno com um comando rodando em segundo plano (ou fica mais de 10 s parado num comando), ele não sai para passear: ": "Cuando el agente termina su turno con un comando ejecutándose en segundo plano (o se queda más de 10 s detenido en un comando), no sale a pasear: ",
   "fica na mesa com a ampulheta virando, o monitor mostra o progresso e um balão diz qual shell ele espera e há quanto tempo. Quanto mais demora…": "se queda en su escritorio con el reloj de arena girando, el monitor muestra el progreso y un globo dice qué shell espera y desde hace cuánto. Cuanto más tarda…",
   "Vida social": "Vida social",
+  "brincadeira": "de broma",
   "Quando dois ou mais agentes estão à toa (ociosos, ou esperando um shell há mais de 40 s), eles se juntam. Cada um tem 2 ou 3 traços de personalidade ": "Cuando dos o más agentes no tienen nada que hacer (ociosos, o esperando un shell desde hace más de 40 s), se juntan. Cada uno tiene 2 o 3 rasgos de personalidad ",
   "(competição, fofoca, vaidade, sonecas…), amizades e rivalidades, e isso decide o que preferem fazer, com quem e o que falam. ": "(competencia, chismes, vanidad, siestas…), amistades y rivalidades, y eso decide qué prefieren hacer, con quién y de qué hablan. ",
   "Os detalhes do agente mostram a personalidade, a carteira e o extrato; as partidas e apostas aparecem no feed.": "Los detalles del agente muestran la personalidad, el monedero y los movimientos; las partidas y apuestas aparecen en el feed.",

@@ -442,13 +442,14 @@ class AgentView {
       this.shellsSec.el,
       nowSec.el,
       this.msgSec.el,
-      this.social.el,
       this.tasksSec.el,
       this.teamSec.el,
       this.childSec.el,
       this.timelineSec.el,
       statsSec.el,
       this.codexHint,
+      // Vida social por último e fechada: é brincadeira, não atrapalha quem está aprendendo a usar o painel.
+      this.social.el,
     );
   }
 
