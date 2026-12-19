@@ -73,15 +73,53 @@ describe('MirrorStore', () => {
     expect(readFileSync(store.target('rafael', SESS).abs, 'utf8')).toBe('novo\n');
   });
 
-  it('STO-04 recusa pedaço grande demais e respeita a cota por máquina', () => {
+  it('STO-04 recusa pedaço grande demais e dá 413 quando nem apagando as conversas antigas cabe', () => {
     const { store } = setup({ maxMachineBytes: 20 });
     expect(() => store.append('rafael', SESS, 0, Buffer.alloc(MAX_CHUNK + 1))).toThrow(/MB/);
-    store.append('rafael', SESS, 0, Buffer.alloc(15));
+    const outra = '.claude/projects/-x/outra.jsonl';
+    store.append('rafael', outra, 0, Buffer.alloc(5));
     let err: unknown;
+    // um pedaço sozinho maior que a cota (mas <= MAX_CHUNK) nunca cabe, e aí nada é apagado à toa
+    try { store.append('rafael', SESS, 0, Buffer.alloc(21)); } catch (e) { err = e; }
+    expect((err as HttpError).status).toBe(413);
+    expect(existsSync(store.target('rafael', outra).abs)).toBe(true);
+    store.remove('rafael', outra);
+    store.append('rafael', SESS, 0, Buffer.alloc(15));
+    // o único arquivo é o próprio que está crescendo: não há o que apagar
+    err = undefined;
     try { store.append('rafael', SESS, 15, Buffer.alloc(10)); } catch (e) { err = e; }
     expect((err as HttpError).status).toBe(413);
+    expect(readFileSync(store.target('rafael', SESS).abs).length).toBe(15);
     // outra máquina não é afetada
     expect(store.append('gabriel', SESS, 0, Buffer.alloc(15))).toBe(15);
+  });
+
+  it('STO-10 passando da cota apaga as conversas mais antigas de projects/ e grava o pedaço', () => {
+    const { store, clockNow } = setup({ maxMachineBytes: 30 });
+    const a = '.claude/projects/-a/a.jsonl';
+    const b = '.claude/projects/-b/b.jsonl';
+    const c = '.claude/projects/-c/c.jsonl';
+    store.append('rafael', a, 0, Buffer.from('aaaaaaaaa\n'));
+    store.append('rafael', b, 0, Buffer.from('bbbbbbbbb\n'));
+    store.append('rafael', '.claude/sessions/1.json', 0, Buffer.from('{"x":1}'));
+    const t = (ago: number) => (clockNow() - ago) / 1000;
+    utimesSync(store.target('rafael', a).abs, t(2_000_000), t(2_000_000));
+    utimesSync(store.target('rafael', b).abs, t(1_000_000), t(1_000_000));
+    // 27 usados + 10 > 30: apaga só a (a mais antiga)
+    expect(store.append('rafael', c, 0, Buffer.from('ccccccccc\n'))).toBe(10);
+    expect(existsSync(store.target('rafael', a).abs)).toBe(false);
+    expect(readFileSync(store.target('rafael', b).abs, 'utf8')).toBe('bbbbbbbbb\n');
+    expect(readFileSync(store.target('rafael', c).abs, 'utf8')).toBe('ccccccccc\n');
+    expect(existsSync(store.target('rafael', '.claude/sessions/1.json').abs)).toBe(true);
+    // continuar c passa de novo: apaga b, nunca o próprio c nem sessions/
+    expect(store.append('rafael', c, 10, Buffer.from('ddddddddd\n'))).toBe(20);
+    expect(existsSync(store.target('rafael', b).abs)).toBe(false);
+    expect(readFileSync(store.target('rafael', c).abs, 'utf8')).toBe('ccccccccc\nddddddddd\n');
+    expect(store.state('rafael').files).toEqual({ [c]: 20, '.claude/sessions/1.json': 7 });
+    // agora só sobra c (o próprio) e sessions/: não cabe mais
+    let err: unknown;
+    try { store.append('rafael', c, 20, Buffer.alloc(10)); } catch (e) { err = e; }
+    expect((err as HttpError).status).toBe(413);
   });
 
   it('STO-05 arquivos de uso vão inteiros, com configDir reescrito; contexto vai como está', () => {

@@ -166,8 +166,9 @@ export class MirrorStore {
     }
     const current = existsSync(t.abs) ? statSync(t.abs).size : 0;
     if (offset !== 0 && offset !== current) throw new MirrorConflict(current);
-    const used = this.used.get(machine) ?? 0;
     const growth = offset === 0 ? bytes.length - current : bytes.length;
+    if ((this.used.get(machine) ?? 0) + growth > this.maxBytes) this.evict(machine, t.abs, growth);
+    const used = this.used.get(machine) ?? 0;
     if (used + growth > this.maxBytes) {
       throw new HttpError(413, tr('a máquina {0} passou do limite de espaço no servidor', [machine]));
     }
@@ -212,6 +213,40 @@ export class MirrorStore {
     for (const m of this.known) {
       for (const sub of KEEP_DIRS) this.prune(join(this.claudeDir(m), sub), cutoff, true);
       this.used.set(m, this.measure(join(this.opts.root, m)));
+    }
+  }
+
+  /** Passou da cota: apaga as conversas mais antigas de projects/ (nunca `keepAbs`) até caber `growth`. */
+  private evict(machine: string, keepAbs: string, growth: number): void {
+    const files: Array<{ path: string; size: number; mtime: number }> = [];
+    const walk = (dir: string) => {
+      if (!existsSync(dir)) return;
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (e.isFile() && e.name.endsWith('.jsonl') && p !== keepAbs) {
+          const st = statSync(p);
+          files.push({ path: p, size: st.size, mtime: st.mtimeMs });
+        }
+      }
+    };
+    walk(join(this.claudeDir(machine), 'projects'));
+    let used = this.used.get(machine) ?? 0;
+    // se nem apagando tudo cabe, não apaga nada (o pedido vai dar 413 de qualquer jeito)
+    if (used - files.reduce((n, f) => n + f.size, 0) + growth > this.maxBytes) return;
+    files.sort((x, y) => x.mtime - y.mtime);
+    let count = 0;
+    let freed = 0;
+    for (const f of files) {
+      if (used + growth <= this.maxBytes) break;
+      rmSync(f.path, { force: true });
+      used = Math.max(0, used - f.size);
+      freed += f.size;
+      count++;
+    }
+    this.used.set(machine, used);
+    if (count > 0) {
+      log.warn(tr('a máquina {0} passou do limite de espaço: apaguei {1} conversa(s) mais antiga(s) ({2} bytes)', [machine, count, freed]));
     }
   }
 
