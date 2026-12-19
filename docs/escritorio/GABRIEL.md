@@ -15,7 +15,10 @@ cada passo em português simples:
    - `"pastas": ["ecom-bodysculpt", "resulta"]`: só sobem as conversas do Claude abertas nessas pastas (ou em
      subpastas delas). Vale o nome da pasta ou o caminho completo (`~/ecom-bodysculpt`). Sem a linha, sobem todas.
      Se alguma conversa de fora já tinha subido, o Mensageiro apaga do servidor no ciclo seguinte.
+   - O filtro de pastas vale também para os pedidos de permissão: pedido de uma pasta fora da lista não sai do Mac, e o
+     Claude pergunta na sua tela, como sempre.
    - `"recados": false`: ninguém no painel consegue digitar nas suas sessões; as aprovações de permissão continuam.
+   - `"aprovacoes": false`: nenhum pedido de permissão vai para o painel; tudo é respondido na sua tela.
    Exemplo: `{ "servidor": "...", "maquina": "gabriel", "token": "...", "pastas": ["ecom-bodysculpt"], "recados": false }`
 3. Rode `npm run mensageiro:install` e depois `npm run mensageiro:status`; me mostre a saída.
 4. Rode `npm run usage:install` (barra de uso do plano no painel).

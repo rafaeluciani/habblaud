@@ -3,6 +3,8 @@
 // do escritório, com o token da máquina. Assim um pedido de permissão nascido aqui aparece no painel na nuvem.
 import http from 'node:http';
 import { isIP } from 'node:net';
+import { homedir } from 'node:os';
+import { pastaPermitida } from './lib.mjs';
 
 export const ROTAS = [/^\/api\/permissions$/, /^\/api\/permissions\/[^/]+\/wait$/, /^\/api\/mod\/inbox$/, /^\/api\/mod\/inbox\/ack$/, /^\/api\/mod\/summary$/];
 /** O /wait do hook de permissão fica pendurado esperando a resposta humana: precisa de folga. */
@@ -63,7 +65,7 @@ function lerCorpo(req) {
  * criarProxy({ config, porta = config.porta, fetchImpl = fetch, log }) → { iniciar(): Promise<porta>, parar() }.
  * porta 0 = qualquer livre (testes). Erros de porta ocupada (EADDRINUSE) rejeitam a promessa de iniciar().
  */
-export function criarProxy({ config, porta = config.porta, fetchImpl = fetch, log = console.log }) {
+export function criarProxy({ config, porta = config.porta, fetchImpl = fetch, log = console.log, home = homedir() }) {
   const auth = `Bearer ${config.maquina}:${config.token}`;
   const server = http.createServer(async (req, res) => {
     let url;
@@ -91,6 +93,23 @@ export function criarProxy({ config, porta = config.porta, fetchImpl = fetch, lo
       res.end(JSON.stringify(url.pathname.endsWith('/ack') ? { ok: true } : { messages: [] }));
       return;
     }
+    // Pedidos de permissão que não vão para o painel: "aprovacoes": false (nenhum) ou fora das "pastas" escolhidas.
+    // Respondemos 404 aqui mesmo, sem nada sair do Mac: o hook entende "sem desvio" e o Claude pergunta na tela local.
+    if (/^\/api\/permissions(\/|$)/.test(url.pathname)) {
+      const semPainel = (motivo) => recusar(res, 404, motivo);
+      if (config.aprovacoes === false) return semPainel('aprovações pelo painel desligadas neste Mac');
+      if (config.pastas && metodo === 'POST' && url.pathname === '/api/permissions') {
+        let cwd;
+        try {
+          const lido = await lerCorpo(req);
+          req.corpoLido = lido;
+          cwd = JSON.parse(lido.toString('utf8'))?.cwd;
+        } catch {
+          cwd = undefined;
+        }
+        if (!pastaPermitida(cwd, config.pastas, home)) return semPainel('pasta fora do filtro: pergunte na tela local');
+      }
+    }
     // Hook desistiu (fechou a conexão): cancela a chamada ao servidor, que assim larga o /wait na hora.
     const ctrl = new AbortController();
     let clienteSaiu = false;
@@ -101,7 +120,7 @@ export function criarProxy({ config, porta = config.porta, fetchImpl = fetch, lo
       }
     });
     try {
-      const corpo = await lerCorpo(req);
+      const corpo = req.corpoLido ?? (await lerCorpo(req));
       const headers = { Authorization: auth };
       if (req.headers['content-type']) headers['Content-Type'] = req.headers['content-type'];
       const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);

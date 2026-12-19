@@ -96,8 +96,10 @@ export function validateConfig(raw) {
   }
   const recados = raw.recados === undefined ? true : raw.recados;
   if (typeof recados !== 'boolean') errors.push('recados: true ou false');
+  const aprovacoes = raw.aprovacoes === undefined ? true : raw.aprovacoes;
+  if (typeof aprovacoes !== 'boolean') errors.push('aprovacoes: true ou false');
   if (errors.length) return { errors };
-  return { config: { servidor, maquina, token, proxy, porta, recados, ...(pastas ? { pastas } : {}) } };
+  return { config: { servidor, maquina, token, proxy, porta, recados, aprovacoes, ...(pastas ? { pastas } : {}) } };
 }
 
 /**

@@ -90,7 +90,7 @@ describe('appendBody', () => {
 describe('validateConfig', () => {
   it('LIB-08 aceita servidor https + maquina + token; aponta cada erro', () => {
     const ok = validateConfig({ servidor: 'https://escritorio.exemplo.com/', maquina: 'rafael', token: 'segredo-muito-longo' });
-    expect(ok).toEqual({ config: { servidor: 'https://escritorio.exemplo.com', maquina: 'rafael', token: 'segredo-muito-longo', proxy: true, porta: 4747, recados: true } });
+    expect(ok).toEqual({ config: { servidor: 'https://escritorio.exemplo.com', maquina: 'rafael', token: 'segredo-muito-longo', proxy: true, porta: 4747, recados: true, aprovacoes: true } });
     const bad = validateConfig({ servidor: 'ftp://x', maquina: 'Rafael', token: '', proxy: 'sim', porta: 99999 });
     expect('errors' in bad && bad.errors).toEqual([
       'servidor precisa começar com https:// (ou http://127.0.0.1 em testes)',
@@ -101,7 +101,7 @@ describe('validateConfig', () => {
     ]);
     expect(validateConfig(null)).toEqual({ errors: ['arquivo precisa ser um objeto JSON'] });
     expect(validateConfig({ servidor: 'http://127.0.0.1:4791', maquina: 'a', token: 't', proxy: false, porta: 4749 })).toEqual({
-      config: { servidor: 'http://127.0.0.1:4791', maquina: 'a', token: 't', proxy: false, porta: 4749, recados: true },
+      config: { servidor: 'http://127.0.0.1:4791', maquina: 'a', token: 't', proxy: false, porta: 4749, recados: true, aprovacoes: true },
     });
   });
 });
@@ -121,8 +121,8 @@ describe('filtro de pastas', () => {
     expect(cwdDoTexto('{"a":1}\n{"cwd":"/Users/g/x \\"y\\""}')).toBe('/Users/g/x "y"');
     expect(cwdDoTexto('{"a":1}')).toBeUndefined();
     const base = { servidor: 'https://x.com', maquina: 'g', token: 't' };
-    expect(validateConfig(base)).toEqual({ config: { ...base, proxy: true, porta: 4747, recados: true } });
-    expect(validateConfig({ ...base, pastas: ['ecom-bodysculpt'], recados: false })).toEqual({ config: { ...base, proxy: true, porta: 4747, recados: false, pastas: ['ecom-bodysculpt'] } });
+    expect(validateConfig(base)).toEqual({ config: { ...base, proxy: true, porta: 4747, recados: true, aprovacoes: true } });
+    expect(validateConfig({ ...base, pastas: ['ecom-bodysculpt'], recados: false })).toEqual({ config: { ...base, proxy: true, porta: 4747, recados: false, aprovacoes: true, pastas: ['ecom-bodysculpt'] } });
     expect('errors' in validateConfig({ ...base, pastas: [] })).toBe(true);
     expect('errors' in validateConfig({ ...base, pastas: ['a/b'] })).toBe(true);
     expect('errors' in validateConfig({ ...base, recados: 'nao' })).toBe(true);

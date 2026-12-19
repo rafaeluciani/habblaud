@@ -163,4 +163,35 @@ describe('criarProxy', () => {
     expect((await post('/api/permissions')).status).toBe(200);
     expect(vistos).toEqual(['/api/permissions']);
   });
+
+  it('PRX-PASTAS-01 permissão fora das pastas: 404 local, nada vai ao servidor; dentro: repassa com o corpo inteiro', async () => {
+    const vistos: string[] = [];
+    const servidor = await fakeServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => { vistos.push(`${req.url} ${body}`); res.writeHead(201, { 'Content-Type': 'application/json' }); res.end('{"id":"p1"}'); });
+    });
+    const proxy = criarProxy({ config: { servidor, maquina: 'g', token: 'seg', proxy: true, porta: 0, pastas: ['ecom-bodysculpt'] }, porta: 0, log: () => {}, home: '/Users/g' });
+    const port = await proxy.iniciar();
+    cleanups.push(() => proxy.parar());
+    const post = (body: string) => fetch(`http://127.0.0.1:${port}/api/permissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    expect((await post('{"cwd":"/Users/g/gabriel-brain","tool_name":"Bash"}')).status).toBe(404);
+    expect((await post('{"tool_name":"Bash"}')).status).toBe(404);
+    expect((await post('não é json')).status).toBe(404);
+    expect(vistos).toEqual([]);
+    const ok = '{"cwd":"/Users/g/ecom-bodysculpt/loja","tool_name":"Bash"}';
+    expect((await post(ok)).status).toBe(201);
+    expect(vistos).toEqual([`/api/permissions ${ok}`]);
+  });
+
+  it('PRX-APROV-01 aprovacoes false: nenhuma rota de permissão sai do Mac', async () => {
+    let chamadas = 0;
+    const servidor = await fakeServer((_req, res) => { chamadas++; res.end('{}'); });
+    const proxy = criarProxy({ config: { servidor, maquina: 'g', token: 'seg', proxy: true, porta: 0, aprovacoes: false }, porta: 0, log: () => {} });
+    const port = await proxy.iniciar();
+    cleanups.push(() => proxy.parar());
+    expect((await fetch(`http://127.0.0.1:${port}/api/permissions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"cwd":"/x"}' })).status).toBe(404);
+    expect((await fetch(`http://127.0.0.1:${port}/api/permissions/p1/wait`)).status).toBe(404);
+    expect(chamadas).toBe(0);
+  });
 });

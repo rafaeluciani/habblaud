@@ -441,6 +441,8 @@ export function criarMensageiro({ config, raizClaude, raizUsage, arquivoEstado, 
     agendar(0);
     log(`Mensageiro ligado: máquina "${config.maquina}" → ${config.servidor}`);
     log(config.pastas ? `filtro de pastas ligado: só sobem conversas de ${config.pastas.join(', ')}` : 'sem filtro de pastas: sobem as conversas de todas as pastas');
+    if (config.aprovacoes === false) log('aprovações pelo painel desligadas: todo pedido de permissão é respondido na tela deste Mac');
+    else if (config.pastas) log('aprovações pelo painel só para pedidos dessas pastas; os outros são respondidos na tela deste Mac');
     if (config.recados === false) log('recados desligados: o painel não consegue digitar nas sessões deste Mac (aprovações continuam)');
   }
 
