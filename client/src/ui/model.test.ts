@@ -11,6 +11,11 @@ import {
   groupRooms,
   hasRunningShells,
   matchesQuery,
+  needsYouAgents,
+  presence,
+  presenceCounts,
+  roomPathHint,
+  settledActivity,
   mergeHistory,
   roleLabel,
   SHELL_STAGES,
@@ -440,5 +445,62 @@ describe('textos da espera', () => {
     expect(shellDoneKind({ tool: 'ShellDone', error: true })).toBe('fail');
     expect(shellDoneKind({ tool: 'Bash', error: true })).toBeNull();
     expect(shellDoneKind(undefined)).toBeNull();
+  });
+});
+
+describe('presença em palavras (selo do cartão)', () => {
+  const reply = { id: 'r', ask: 'Commito?', options: [], at: 1 };
+  const perm = { id: 'p', tool: 'Bash', title: 'Bash(ls)', text: 'Rodando', icon: '💻', createdAt: 5 } as unknown as AgentInfo['permission'];
+  it('classifica trabalhando, precisa de você, terminou e offline', () => {
+    expect(presence(agent({ id: 'a', roomId: 'r' }))).toBe('working');
+    expect(presence(agent({ id: 'a', roomId: 'r', status: 'shell' }))).toBe('working');
+    expect(presence(agent({ id: 'a', roomId: 'r', status: 'waiting' }))).toBe('needs');
+    expect(presence(agent({ id: 'a', roomId: 'r', permission: perm }))).toBe('needs');
+    expect(presence(agent({ id: 'a', roomId: 'r', status: 'idle', reply }))).toBe('needs');
+    expect(presence(agent({ id: 'a', roomId: 'r', status: 'idle' }))).toBe('done');
+    expect(presence(agent({ id: 'a', roomId: 'r', status: 'done', permission: perm }))).toBe('done');
+    expect(presence(agent({ id: 'a', roomId: 'r', status: 'offline' }))).toBe('offline');
+  });
+  it('conta precisam de você (todos), trabalhando e terminaram (principais)', () => {
+    const snap = {
+      rooms: [room('r', 1)],
+      agents: [
+        agent({ id: 'a', roomId: 'r' }),
+        agent({ id: 'b', roomId: 'r', status: 'idle' }),
+        agent({ id: 'c', roomId: 'r', status: 'waiting' }),
+        agent({ id: 's', roomId: 'r', kind: 'sub', parentId: 'a', permission: perm }),
+        agent({ id: 't', roomId: 'r', kind: 'sub', parentId: 'a' }),
+        agent({ id: 'o', roomId: 'r', status: 'offline' }),
+      ],
+    };
+    expect(presenceCounts(snap)).toEqual({ needs: 2, working: 1, done: 1, rooms: 1, agents: 5, subagents: 2 });
+    expect(presenceCounts(snap, new Set(['c'])).needs).toBe(1);
+    expect(needsYouAgents(snap.agents).map((a) => a.id)).toEqual(['c', 's']);
+  });
+});
+
+describe('settledActivity: quem terminou não fica "Escrevendo a resposta"', () => {
+  const respond = { id: 'x', kind: 'respond', icon: '💬', text: 'Escrevendo a resposta', detail: '## Pronto\n\n**Pronto:** os 4 robôs estão no ar.', at: 1 } as const;
+  it('ocioso mostra a primeira linha útil da resposta, com ✓', () => {
+    const act = settledActivity(agent({ id: 'a', roomId: 'r', status: 'idle', activity: { ...respond } }));
+    expect(act?.icon).toBe('✓');
+    expect(act?.text).toBe('Pronto');
+    expect(act?.text).not.toContain('Escrevendo');
+  });
+  it('sem texto da resposta vira "Respondeu"', () => {
+    const act = settledActivity(agent({ id: 'a', roomId: 'r', status: 'done', activity: { ...respond, detail: undefined } }));
+    expect(act?.text).toBe('Respondeu');
+  });
+  it('trabalhando continua "Escrevendo a resposta"; outras atividades passam iguais', () => {
+    expect(settledActivity(agent({ id: 'a', roomId: 'r', activity: { ...respond } }))?.text).toBe('Escrevendo a resposta');
+    const read = { id: 'y', kind: 'read', icon: '📖', text: 'Lendo', at: 1 } as const;
+    expect(settledActivity(agent({ id: 'a', roomId: 'r', status: 'idle', activity: { ...read } }))).toEqual(read);
+  });
+});
+
+describe('roomPathHint', () => {
+  it('esconde "projeto:<nome da sala>" e mantém pastas de verdade', () => {
+    expect(roomPathHint({ name: 'Waters Edge', path: 'projeto:Waters Edge' }, 'projeto:Waters Edge')).toBe('');
+    expect(roomPathHint({ name: 'api', path: '/Users/dev/api' }, '~/api')).toBe('~/api');
   });
 });

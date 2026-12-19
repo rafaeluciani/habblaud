@@ -17,6 +17,7 @@ import { buildAnim } from './anim';
 import { drawFxBanner } from './github-fx';
 import type { HeadInfo, Renderer } from './renderer';
 import { tr } from '../../../../shared/i18n';
+import { settledActivity } from '../../settled';
 
 // A Pixelify Sans tem o "C" maiúsculo quase fechado (lê-se "Oopa" em vez de "Copa") em qualquer
 // peso/tamanho usado no canvas; os textos do mundo usam a fonte do sistema, sempre legível.
@@ -664,7 +665,8 @@ export class Overlay {
       const a = Math.min(1, (now - ch.sayAt) / 120, (ch.sayUntil - now) / 300);
       return this.takeBubble(ch, head, sayIcon(ch.sayText), ch.sayText, 'say', 55, a, ch.sayAt);
     }
-    const act = ch.info.activity;
+    // Quem terminou não fica "Escrevendo a resposta": vira "✓ <primeira linha da resposta>".
+    const act = settledActivity(ch.info);
     if (ch.mode === 'shell' && ch.shellSince > 0 && !ch.leaving) {
       const sb = this.shellBubble(ch, head, now, opts, selected, hovered);
       if (sb) return sb;

@@ -88,6 +88,98 @@ export function waitingAgents(agents: readonly AgentInfo[]): AgentInfo[] {
   return agents.filter((a) => a.status === 'waiting').sort((a, b) => a.statusSince - b.statusSince);
 }
 
+// ---------------------------------------------------------------- situação em palavras (selo do cartão)
+
+/**
+ * Situação de um agente para quem olha a lista, em quatro palavras: precisa de você (pedido de permissão, pergunta ou
+ * pergunta de fim de turno esperando), trabalhando (inclui esperar um shell), terminou (ocioso ou concluído) e offline
+ * (saindo). Responde "quem precisa de mim, quem está trabalhando, quem terminou?".
+ */
+export type Presence = 'needs' | 'working' | 'done' | 'offline';
+
+export const PRESENCE_LABEL: Record<Presence, string> = {
+  needs: tr('Precisa de você'),
+  working: tr('Trabalhando'),
+  done: tr('Terminou'),
+  offline: tr('Offline'),
+};
+
+/** O agente está esperando o humano? (status de espera, pedido de permissão/pergunta aberto ou pergunta de fim de turno.) */
+export function needsYou(agent: Pick<AgentInfo, 'status' | 'kind' | 'permission' | 'reply'>): boolean {
+  if (agent.status === 'offline' || agent.status === 'done') return false;
+  if (agent.status === 'waiting' || !!agent.permission) return true;
+  // Pergunta de fim de turno (ui/reply.ts): só do principal, com o turno terminado.
+  return agent.kind === 'main' && agent.status === 'idle' && !!agent.reply;
+}
+
+export function presence(agent: Pick<AgentInfo, 'status' | 'kind' | 'permission' | 'reply'>): Presence {
+  if (agent.status === 'offline') return 'offline';
+  if (needsYou(agent)) return 'needs';
+  if (agent.status === 'working' || agent.status === 'shell') return 'working';
+  return 'done';
+}
+
+export function presenceLabel(p: Presence): string {
+  return PRESENCE_LABEL[p];
+}
+
+export { settledActivity } from '../settled';
+
+
+/** Quando foi a última novidade do agente (para o "há 3 min" do cartão): a última atividade ou a mudança de status. */
+export function lastChangeAt(agent: Pick<AgentInfo, 'status' | 'statusSince' | 'activity'>): number {
+  const at = agent.activity?.at ?? 0;
+  // Trabalhando: o último passo; parado: desde quando parou (ou o último passo, se for mais novo).
+  return agent.status === 'working' ? at || agent.statusSince : Math.max(agent.statusSince || 0, at);
+}
+
+export interface PresenceCounts {
+  needs: number;
+  working: number;
+  done: number;
+  /** Para a dica dos contadores. */
+  rooms: number;
+  agents: number;
+  subagents: number;
+}
+
+/**
+ * Contadores da barra do topo. "Precisam de você" conta todos (um subagente também pede permissão); "trabalhando" e
+ * "terminaram" contam as sessões (principais), para os números baterem com a lista.
+ */
+export function presenceCounts(
+  snap: Pick<OfficeSnapshot, 'rooms' | 'agents'> | null,
+  dismissed: ReadonlySet<string> = new Set(),
+): PresenceCounts {
+  const c: PresenceCounts = { needs: 0, working: 0, done: 0, rooms: 0, agents: 0, subagents: 0 };
+  if (!snap) return c;
+  c.rooms = snap.rooms.length;
+  for (const a of snap.agents) {
+    if (!isPresent(a) || dismissed.has(a.id)) continue;
+    c.agents++;
+    if (a.kind === 'sub' && a.status !== 'done') c.subagents++;
+    const p = presence(a);
+    if (p === 'needs') c.needs++;
+    else if (a.kind !== 'main') continue;
+    else if (p === 'working') c.working++;
+    else if (p === 'done') c.done++;
+  }
+  return c;
+}
+
+/** Agentes que precisam de você, do que espera há mais tempo para o mais recente (faixa do topo da lista). */
+export function needsYouAgents(agents: readonly AgentInfo[], dismissed: ReadonlySet<string> = new Set()): AgentInfo[] {
+  const since = (a: AgentInfo) => a.permission?.createdAt ?? a.statusSince;
+  return agents.filter((a) => !dismissed.has(a.id) && needsYou(a)).sort((a, b) => since(a) - since(b) || byArrival(a, b));
+}
+
+/** Linha da pasta embaixo do nome da sala; '' quando só repete o nome ("projeto:Waters Edge" na sala Waters Edge). */
+export function roomPathHint(room: Pick<RoomInfo, 'name' | 'path'>, shown: string): string {
+  const m = /^projeto:(.*)$/i.exec(room.path.trim());
+  if (m && normalizeSearch(m[1]) === normalizeSearch(room.name)) return '';
+  return shown;
+}
+
 // ---------------------------------------------------------------- esperando o shell
 
 /** Um comando em primeiro plano só conta como "esperando o shell" depois deste tempo (o mesmo limiar do mundo). */

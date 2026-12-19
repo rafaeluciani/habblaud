@@ -6,7 +6,7 @@ import type { AccountInfo, AgentInfo } from '../../../shared/types';
 import { createAvatar, updateAvatar, type AvatarSize } from './avatar';
 import { h, setAttr, setHidden, setStyleVar, setText, setTitle, setVariant } from './dom';
 import { formatDuration } from './format';
-import { activityFallback, agentNameTip, shellLine, shellWaitIn, statusLabel } from './model';
+import { activityFallback, agentNameTip, settledActivity, shellLine, shellWaitIn, statusLabel } from './model';
 import { replyActivity } from './reply';
 import {
   createAccountChip,
@@ -100,12 +100,12 @@ export function updateAgentRow(
   // Turno terminado com uma pergunta esperando resposta: a linha mostra a pergunta, não o último passo dele.
   const asking = wait ? undefined : replyActivity(agent);
   if (wait) updateShellActivityLine(r.activity, wait, now);
-  else updateActivityLine(r.activity, asking ?? agent.activity, activityFallback(agent));
+  else updateActivityLine(r.activity, asking ?? settledActivity(agent), activityFallback(agent));
   setVariant(row, 'is-', status);
   row.classList.toggle('is-selected', selected);
   setAttr(row, 'aria-current', selected ? 'true' : null);
   // Para leitores de tela, o tempo em minutos (o cronômetro mudaria o rótulo a cada segundo).
-  const doing = wait ? tr('{0}, há {1}', [shellLine(wait, now).label, formatDuration(now - wait.since)]) : (asking ?? agent.activity)?.text;
+  const doing = wait ? tr('{0}, há {1}', [shellLine(wait, now).label, formatDuration(now - wait.since)]) : (asking ?? settledActivity(agent))?.text;
   setAttr(
     row,
     'aria-label',

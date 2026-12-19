@@ -2,7 +2,7 @@
 import type { UiComponent, UiContext } from './context';
 import { h, setHidden, setText, setVariant } from './dom';
 import { formatDuration } from './format';
-import { agentNameTip, shellStage, shellWaitIn, statusLabel } from './model';
+import { agentNameTip, settledActivity, shellStage, shellWaitIn, statusLabel } from './model';
 import { providerOf } from './provider';
 import {
   createAccountChip,
@@ -106,7 +106,7 @@ export class HoverTip implements UiComponent {
     const inStatus = now - a.statusSince;
     setText(this.since, a.statusSince && inStatus >= 60_000 ? tr('há {0}', [formatDuration(inStatus)]) : '');
     if (wait) updateShellActivityLine(this.activity, wait, now);
-    else updateActivityLine(this.activity, a.activity);
+    else updateActivityLine(this.activity, settledActivity(a));
     setHidden(this.mood, !wait);
     if (wait) {
       const stage = shellStage(now - wait.since);

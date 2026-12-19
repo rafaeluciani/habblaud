@@ -4026,4 +4026,8 @@ export const FR: Readonly<Record<string, string>> = {
   "Cole esta linha (ou acrescente, separando por vírgula) no .env do servidor:": "Collez cette ligne (ou ajoutez-la, séparée par une virgule) dans le .env du serveur :",
   "usuário inválido ({0}); use só letras, números, ponto, hífen e sublinhado, até 32 caracteres": "nom d'utilisateur invalide ({0}) ; utilisez uniquement des lettres, chiffres, point, tiret et tiret bas, 32 caractères au plus",
 
+  // redesenho do painel (ui/model.ts, ui/sidebar.ts, ui/topbar.ts, ui/usage.ts, settled.ts)
+  "Respondeu": "A répondu",
+  "Terminou": "Terminé",
+  "Offline": "Hors ligne",
 };

@@ -258,3 +258,5 @@ export function permissionLabel(mode: string | undefined): string {
 export function shortPath(path: string): string {
   return path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~').replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/, '~');
 }
+
+export { plainFirstLine } from '../settled';

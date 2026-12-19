@@ -32,6 +32,7 @@ import {
   mergeHistory,
   agentNameTip,
   roleLabel,
+  settledActivity,
   shellBoxText,
   shellDoneKind,
   shellKindLabel,
@@ -643,7 +644,7 @@ class AgentView {
     this.shells.sync(jobs);
 
     // Atividade atual.
-    const act = a.activity;
+    const act = settledActivity(a);
     setText(this.actIcon, act?.icon ?? '·');
     setText(this.actText, act?.text ?? activityFallback(a));
     // A duração só entra quando o texto ainda não a traz ("Concluiu em 33s" já diz quanto levou).

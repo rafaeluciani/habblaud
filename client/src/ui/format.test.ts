@@ -13,6 +13,7 @@ import {
   formatResetAt,
   formatTokens,
   formatUSD,
+  plainFirstLine,
   normalizeSearch,
   permissionLabel,
   plural,
@@ -231,5 +232,15 @@ describe('formatElapsed', () => {
   it('valores negativos ou inválidos viram 0:00', () => {
     expect(formatElapsed(-5 * S)).toBe('0:00');
     expect(formatElapsed(Number.NaN)).toBe('0:00');
+  });
+});
+
+describe('plainFirstLine', () => {
+  it('tira markdown e pega a primeira linha útil', () => {
+    expect(plainFirstLine('\n```ts\ncode\n```\n---\n- **Pronto:** os 4 [robôs](http://x) `ok`')).toBe('Pronto: os 4 robôs ok');
+    expect(plainFirstLine('> # Título')).toBe('Título');
+    expect(plainFirstLine('| a | b |\n|---|---|')).toBe('a · b');
+    expect(plainFirstLine(undefined)).toBe('');
+    expect(plainFirstLine('x'.repeat(200), 10)).toBe(`${'x'.repeat(9)}…`);
   });
 });
