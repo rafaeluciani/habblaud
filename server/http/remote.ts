@@ -422,6 +422,24 @@ export function isRemoteRequest(req: IncomingMessage): boolean {
   return remoteRequests.has(req);
 }
 
+/** Requisições autenticadas por token de máquina (Mensageiro de um Mac) → nome da máquina. */
+const machineRequests = new WeakMap<IncomingMessage, string>();
+
+/** Nome da máquina que fez a requisição (só para requisições que entraram por token de máquina). */
+export function machineOf(req: IncomingMessage): string | undefined {
+  return machineRequests.get(req);
+}
+
+/** Como a porta remota trata máquinas (Mensageiros): quem identifica, em que rotas e quem atende. */
+export interface MachineGate {
+  /** Cabeçalho Authorization → nome da máquina, ou undefined se inválido. */
+  identify(authorization: string | undefined): Promise<string | undefined>;
+  /** Rotas em que um token de máquina vale (fora delas o cabeçalho é ignorado). */
+  allows(path: string): boolean;
+  /** Atende a requisição já identificada (normalmente guard → api → fallback). */
+  handle(req: IncomingMessage, res: ServerResponse, url: URL): void;
+}
+
 function sendJson(res: ServerResponse, status: number, body: unknown, headers: Record<string, string | string[]> = {}): void {
   const data = JSON.stringify(body);
   res.writeHead(status, {
@@ -553,6 +571,8 @@ export interface RemoteGateDeps {
   trustProxy?: ReadonlySet<string>;
   /** Conferência da senha (injetável nos testes; padrão: scrypt). */
   verify?: (password: string, hash: PasswordHash) => Promise<boolean>;
+  /** Tokens de máquina (HABBLAUD_MIRROR_TOKENS): ausente = nenhum Bearer é aceito. */
+  machines?: MachineGate;
 }
 
 /**
@@ -568,6 +588,39 @@ export function createRemoteGate(deps: RemoteGateDeps): (req: IncomingMessage, r
     const path = url.pathname;
     const method = req.method ?? 'GET';
     const authed = deps.sessions.verify(readCookie(req.headers.cookie, COOKIE));
+
+    // Máquinas (Mensageiro de cada Mac): token no Authorization, só nas rotas que `allows` liberar. Passa pelo mesmo
+    // freio do login para que um token chutado não possa ser testado à vontade.
+    const authorization = req.headers.authorization;
+    if (deps.machines && authorization && deps.machines.allows(path)) {
+      const machines = deps.machines;
+      const source = clientSource(req.socket.remoteAddress, req.headers['x-forwarded-for'], trusted);
+      if (throttle.retryAfter(source) > 0 || !throttle.begin(source)) {
+        req.resume();
+        const wait = Math.max(1, throttle.retryAfter(source));
+        sendJson(res, 429, { error: tr('Muitas tentativas. Tente de novo em {0} s.', [wait]) }, { 'Retry-After': String(wait) });
+        return true;
+      }
+      machines
+        .identify(authorization)
+        .then((name) => {
+          throttle.end(source, !!name);
+          if (!name) {
+            req.resume();
+            sendJson(res, 401, { error: tr('token de máquina inválido') });
+            return;
+          }
+          remoteRequests.add(req);
+          machineRequests.set(req, name);
+          machines.handle(req, res, url);
+        })
+        .catch((err: unknown) => {
+          throttle.end(source, false);
+          log.warn(tr('Erro ao identificar máquina: {0}', [String(err)]));
+          if (!res.headersSent) sendJson(res, 500, { error: tr('erro interno') });
+        });
+      return true;
+    }
 
     if (path === '/api/remote/login') {
       if (method !== 'POST') {
