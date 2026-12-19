@@ -6,7 +6,7 @@ import { announcePushChanged, PUSH_CHANGED, PushClient, pushSupported, type Push
 import type { UiContext } from './context';
 import { h, iconButton, setHidden, setText } from './dom';
 import { ICONS } from './icons';
-import { pushCardMode, pushCardText } from './mobile';
+import { pushCardAction, pushCardMode, pushCardText } from './mobile';
 import { tr } from '../../../shared/i18n';
 
 export class PushCard {
@@ -15,6 +15,9 @@ export class PushCard {
   private readonly text: HTMLElement;
   private readonly enableBtn: HTMLButtonElement;
   private readonly testBtn: HTMLButtonElement;
+  private readonly errorEl: HTMLElement;
+  /** Erro curto da última tentativa de ligar ou testar (some na próxima tentativa). */
+  private error: string | undefined;
   private available = false;
   private state: PushState = 'unsupported';
   private justEnabled = false;
@@ -25,12 +28,13 @@ export class PushCard {
     private device: { ios: boolean; standalone: boolean },
   ) {
     this.text = h('span', { class: 'ui-pushcard__text' });
+    this.errorEl = h('span', { class: 'ui-pushcard__error', role: 'alert', hidden: true });
     this.enableBtn = h('button', { class: 'ui-btn ui-btn--primary ui-btn--sm', type: 'button', text: tr('Ativar avisos neste celular'), hidden: true, on: { click: () => void this.enable() } }) as HTMLButtonElement;
     this.testBtn = h('button', { class: 'ui-btn ui-btn--sm', type: 'button', text: tr('Mandar um aviso de teste'), hidden: true, on: { click: () => void this.test() } }) as HTMLButtonElement;
     this.el = h(
       'div',
       { class: 'ui-install ui-pushcard', hidden: true, role: 'note', attrs: { 'aria-label': tr('Avisos neste celular') } },
-      h('div', { class: 'ui-install__text' }, h('strong', { class: 'ui-pushcard__title', text: tr('Avisos neste celular') }), this.text, h('div', { class: 'ui-pushcard__actions' }, this.enableBtn, this.testBtn)),
+      h('div', { class: 'ui-install__text' }, h('strong', { class: 'ui-pushcard__title', text: tr('Avisos neste celular') }), this.text, this.errorEl, h('div', { class: 'ui-pushcard__actions' }, this.enableBtn, this.testBtn)),
       iconButton(ICONS.close, tr('Fechar este aviso (os avisos continuam em Configurações)'), () => this.ctx.updatePrefs({ pushHintDismissed: true }), 'ui-icon-btn--sm ui-install__x'),
     );
     if (typeof window !== 'undefined') window.addEventListener(PUSH_CHANGED, () => void this.load());
@@ -39,9 +43,14 @@ export class PushCard {
 
   /** Pergunta ao servidor (há avisos?) e ao navegador (já ligado neste aparelho?). */
   async load(): Promise<void> {
-    const status = await this.push.load();
-    this.available = !!status?.publicKey;
-    this.state = await this.push.state();
+    try {
+      const status = await this.push.load();
+      this.available = !!status?.publicKey;
+      this.state = await this.push.state();
+    } catch {
+      // Sem como perguntar (rede, navegador): o cartão some; as Configurações dizem o motivo.
+      this.available = false;
+    }
     this.render();
   }
 
@@ -59,6 +68,10 @@ export class PushCard {
     setHidden(this.el, mode === 'hidden');
     if (mode === 'hidden') return;
     setText(this.text, pushCardText(mode));
+    // Bloqueado já tem o próprio texto; nos outros casos o erro curto aparece embaixo.
+    const error = mode === 'denied' ? undefined : this.error;
+    setText(this.errorEl, error ?? '');
+    setHidden(this.errorEl, !error);
     setHidden(this.enableBtn, mode !== 'offer');
     setHidden(this.testBtn, mode !== 'on');
     this.enableBtn.disabled = this.busy;
@@ -69,14 +82,17 @@ export class PushCard {
   private async enable(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    this.error = undefined;
     this.render();
     try {
-      this.state = await this.push.enable();
+      const r = await pushCardAction(() => this.push.enable(), (s) => s === 'on', tr('Não foi possível ligar as notificações neste aparelho.'));
+      this.state = r.value ?? 'off';
+      this.error = r.error;
       if (this.state === 'on') {
         this.justEnabled = true;
-        await this.push.refreshState();
+        await this.push.refreshState().catch(() => undefined);
       }
-      this.ctx.announce(this.state === 'on' ? tr('Notificações ligadas neste aparelho.') : tr('Não foi possível ligar as notificações neste aparelho.'));
+      this.ctx.announce(r.error ?? tr('Notificações ligadas neste aparelho.'));
     } finally {
       this.busy = false;
       this.render();
@@ -87,10 +103,12 @@ export class PushCard {
   private async test(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    this.error = undefined;
     this.render();
     try {
-      const ok = await this.push.test();
-      this.ctx.announce(ok ? tr('Teste enviado.') : tr('Não foi possível enviar o teste.'));
+      const r = await pushCardAction(() => this.push.test(), (ok) => ok, tr('Não foi possível enviar o teste.'));
+      this.error = r.error;
+      this.ctx.announce(r.error ?? tr('Teste enviado.'));
     } finally {
       this.busy = false;
       this.render();

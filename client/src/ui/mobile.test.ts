@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasDeepLink, initialPanels, installHintText, isIos, pushCardMode, pushCardText, showInstallHint } from './mobile';
+import { hasDeepLink, initialPanels, installHintText, isIos, pushCardAction, pushCardMode, pushCardText, showInstallHint } from './mobile';
 
 describe('initialPanels', () => {
   it('celular: a lista de agentes abre direto e o feed fica fechado, mesmo com a preferência fechada', () => {
@@ -77,5 +77,17 @@ describe('cartão "Ativar avisos neste celular"', () => {
     expect(pushCardMode({ ...base, dismissed: true })).toBe('hidden');
     expect(pushCardMode({ ...base, available: false })).toBe('hidden');
     expect(pushCardMode({ ...base, ios: false, supported: false, state: 'unsupported' })).toBe('hidden');
+  });
+});
+
+describe('pushCardAction', () => {
+  it('ação que lança erro não vira promessa rejeitada: devolve o erro curto para o cartão', async () => {
+    const r = await pushCardAction(() => Promise.reject(new Error('sw não registrou')), () => true, 'Não deu');
+    expect(r).toEqual({ error: 'Não deu' });
+  });
+
+  it('ação que volta "não deu" também mostra o erro; deu certo, sem erro', async () => {
+    expect(await pushCardAction(async () => 'off', (s) => s === 'on', 'Não deu')).toEqual({ value: 'off', error: 'Não deu' });
+    expect(await pushCardAction(async () => 'on', (s) => s === 'on', 'Não deu')).toEqual({ value: 'on' });
   });
 });

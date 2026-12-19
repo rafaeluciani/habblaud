@@ -91,3 +91,16 @@ export function pushCardText(mode: PushCardMode): string {
       return '';
   }
 }
+
+/**
+ * Roda uma ação do cartão de avisos (ligar, testar) sem deixar promessa rejeitada solta: devolve o valor e, quando a
+ * ação falhou (lançou erro, ex.: service worker que não registra, ou `ok` disse que não), o erro curto para o cartão.
+ */
+export async function pushCardAction<T>(action: () => Promise<T>, ok: (v: T) => boolean, error: string): Promise<{ value?: T; error?: string }> {
+  try {
+    const value = await action();
+    return ok(value) ? { value } : { value, error };
+  } catch {
+    return { error };
+  }
+}

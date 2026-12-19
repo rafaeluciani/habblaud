@@ -12336,6 +12336,12 @@ html.is-replay #world {
   display: block;
 }
 
+.ui-pushcard__error {
+  display: block;
+  margin-top: 4px;
+  color: var(--lv-crit);
+}
+
 .ui-pushcard__actions {
   display: flex;
   flex-wrap: wrap;
